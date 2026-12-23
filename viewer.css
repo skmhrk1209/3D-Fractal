@@ -1,0 +1,119 @@
+/*
+ * The viewers bring their own sizes and colors, so that they look the same on any page.
+ *
+ * - Colors are black and dodgerblue, pure or mixed with white (10% and 5%).
+ * - The buttons over a viewer take the sizes of the title of the panel beside them, which are those of Tweakpane.
+ */
+.viewer {
+    --gap-inner: 0.5rem; /* 8px: within a component */
+    --line-thin: 1px;
+    --font-control: 11px;
+    --height-control: 24px;
+    --radius-control: 6px;
+    --background: white;
+    --text: black;
+    --accent: dodgerblue;
+    --highlight: color-mix(in srgb, var(--accent) 10%, var(--background));
+}
+
+/* ---------------- viewers ---------------- */
+
+.viewer {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    user-select: none;
+}
+
+.viewer > canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+}
+
+/* NOTE: On a touch screen, a horizontal drag turns the camera, and a vertical one still scrolls the page. */
+.viewer.turnable {
+    touch-action: pan-y;
+    cursor: grab;
+}
+
+.viewer.turnable:active {
+    cursor: grabbing;
+}
+
+.controls {
+    position: absolute;
+    top: var(--gap-inner);
+    left: var(--gap-inner);
+    display: flex;
+    gap: var(--gap-inner);
+}
+
+.panel {
+    position: absolute;
+    top: var(--gap-inner);
+    right: var(--gap-inner);
+    max-height: calc(100% - 2 * var(--gap-inner));
+    overflow-y: auto;
+    --tp-base-font-family: "Geist", sans-serif;
+    --tp-base-background-color: color-mix(in srgb, var(--text) 5%, var(--background));
+    --tp-container-background-color: transparent;
+    --tp-container-background-color-hover: var(--highlight);
+    --tp-container-background-color-focus: var(--highlight);
+    --tp-container-background-color-active: var(--highlight);
+    --tp-container-foreground-color: var(--text);
+    --tp-label-foreground-color: var(--text);
+    --tp-input-background-color: var(--background);
+    --tp-input-background-color-hover: var(--highlight);
+    --tp-input-background-color-focus: var(--highlight);
+    --tp-input-background-color-active: var(--highlight);
+    --tp-input-foreground-color: var(--text);
+    --tp-monitor-background-color: var(--background);
+    --tp-monitor-foreground-color: var(--text);
+    --tp-button-background-color: var(--accent);
+    --tp-button-background-color-hover: var(--accent);
+    --tp-button-background-color-focus: var(--accent);
+    --tp-button-background-color-active: var(--accent);
+    --tp-button-foreground-color: var(--background);
+}
+
+/* NOTE: These are internal names of Tweakpane 4.0.5, whose public variables cannot tell the title from a folder,
+   nor the line of a slider from the text of an input. */
+.panel .tp-rotv_b {
+    --cnt-bg: var(--accent);
+    --cnt-bg-h: var(--accent);
+    --cnt-bg-f: var(--accent);
+    --cnt-bg-a: var(--accent);
+    --cnt-fg: var(--background);
+    font-weight: bold;
+}
+
+.panel .tp-sldv {
+    --in-fg: var(--accent);
+}
+
+/* ---------------- buttons ---------------- */
+
+.buttons button {
+    height: var(--height-control);
+    padding: 0 var(--gap-inner);
+    border: var(--line-thin) solid var(--accent);
+    border-radius: var(--radius-control);
+    background: var(--background);
+    color: var(--accent);
+    font: inherit;
+    font-size: var(--font-control);
+    font-weight: bold;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.buttons button:hover {
+    background: var(--highlight);
+}
+
+.buttons button[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--background);
+}

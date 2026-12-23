@@ -1,0 +1,132 @@
+/*
+ * Every number follows one of these rules, so that none is picked by eye.
+ *
+ * - Lengths are 2^n or 1.5 * 2^n px: 1, 2, 4, 8, 16, 24, 32 and 48 (in rem, where 1rem is 16px, except lines).
+ * - Font sizes are multiples of 4px up to 24px and of 8px above, one for each role: 16, 20, 24, 32 and 40.
+ *   A line is 1.5 times as tall.
+ * - Fractions are halves and quarters.
+ * - Colors are black and dodgerblue, pure or mixed with white (25%).
+ */
+:root {
+    --font-small: 1rem; /* 16px: code and captions */
+    --font-body: 1.25rem; /* 20px */
+    --font-subheading: 1.5rem; /* 24px: subsection headings, and the lines under the title */
+    --font-heading: 2rem; /* 32px: section headings */
+    --font-title: 2.5rem; /* 40px */
+    --line-height: 1.5;
+
+    --gap-inner: 0.5rem; /* 8px: within a component */
+    --gap-block: 1rem; /* 16px: between the parts of a component */
+    --gap-content: 1.5rem; /* 24px: between a heading and its content, and between contents */
+    --gap-subsection: 2rem; /* 32px: before a subsection */
+    --gap-section: 3rem; /* 48px: between sections */
+
+    --line-thin: 1px;
+    --line-bar: 4px; /* the bar of a subsection heading */
+
+    --background: white;
+    --text: black;
+    --rule: color-mix(in srgb, var(--text) 25%, var(--background));
+    --accent: dodgerblue;
+}
+
+/* ---------------- page ---------------- */
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+}
+
+body {
+    background: var(--background);
+    color: var(--text);
+    font-family: "Geist", sans-serif;
+    font-size: var(--font-body);
+    line-height: var(--line-height);
+}
+
+main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-section);
+    width: max-content;
+    min-width: 50%;
+    max-width: calc(100% - 2 * var(--gap-block));
+    margin: var(--gap-section) auto;
+}
+
+section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-content);
+}
+
+/* NOTE: Everything in the sections fills the page without an intrinsic width of its own (a percentage
+   minimum width counts as zero there), so that the max-content width of the page is that of the header. */
+section > * {
+    width: 0;
+    min-width: 100%;
+}
+
+img {
+    display: block;
+    height: auto;
+}
+
+/* ---------------- texts ---------------- */
+
+header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-inner);
+    text-align: center;
+}
+
+h1 {
+    font-size: var(--font-title);
+}
+
+header p,
+header nav {
+    font-size: var(--font-subheading);
+}
+
+h2 {
+    padding-bottom: var(--gap-inner);
+    border-bottom: var(--line-thin) solid var(--rule);
+    font-size: var(--font-heading);
+}
+
+h3 {
+    padding-left: var(--gap-inner);
+    border-left: var(--line-bar) solid var(--text);
+    font-size: var(--font-subheading);
+}
+
+/* NOTE: The margin adds to the gap, so that a subsection is farther from the content before it. */
+section > * + h3 {
+    margin-top: calc(var(--gap-subsection) - var(--gap-content));
+}
+
+a {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+pre {
+    padding: var(--gap-block);
+    border: var(--line-thin) solid var(--rule);
+    font-size: var(--font-small);
+    overflow-x: auto;
+}
+
+ol {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-inner);
+    padding-left: var(--gap-content);
+}

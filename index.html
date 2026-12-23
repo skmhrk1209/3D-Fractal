@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Rendering 3D Fractals by Sphere Tracing</title>
+        <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/geist@5.3.1/400.css" />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/geist@5.3.1/400-italic.css" />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/geist@5.3.1/700.css" />
+        <link rel="stylesheet" href="style.css" />
+        <link rel="stylesheet" href="viewer.css" />
+        <script type="module" src="2d/viewer.js"></script>
+        <script type="module" src="3d/viewer.js"></script>
+    </head>
+
+    <body>
+        <main>
+            <header>
+                <h1>Rendering 3D Fractals by Sphere Tracing</h1>
+            </header>
+
+            <section>
+                <h2>2D Julia Set</h2>
+                <div class="viewer" data-dimension="2" data-fractal="julia"></div>
+            </section>
+
+            <section>
+                <h2>2D Mandelbrot Set</h2>
+                <div class="viewer" data-dimension="2" data-fractal="mandelbrot"></div>
+            </section>
+
+            <section>
+                <h2>3D Julia Set</h2>
+                <div class="viewer" data-dimension="3" data-fractal="julia"></div>
+            </section>
+
+            <section>
+                <h2>3D Mandelbrot Set</h2>
+                <div class="viewer" data-dimension="3" data-fractal="mandelbrot"></div>
+            </section>
+
+            <section>
+                <h2>Mandelbulb</h2>
+                <div class="viewer" data-dimension="3" data-fractal="mandelbulb"></div>
+            </section>
+        </main>
+    </body>
+</html>
