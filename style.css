@@ -1,0 +1,240 @@
+/*
+ * Every number follows one of these rules, so that none is picked by eye.
+ *
+ * - Lengths are 2^n or 1.5 * 2^n px: 1, 2, 4, 8, 16, 24, 32 and 48 (in rem, where 1rem is 16px, except lines).
+ * - Font sizes are multiples of 4px up to 24px and of 8px above, one for each role: 16, 20, 24, 32 and 40.
+ *   A line is 1.5 times as tall.
+ * - Fractions are halves and quarters.
+ * - Colors are black and dodgerblue, pure or mixed with white (25%, 10% and 5%).
+ * - The buttons over a viewer take the sizes of the title of the panel beside them, which are those of Tweakpane.
+ */
+:root {
+    --font-small: 1rem; /* 16px: code and captions */
+    --font-body: 1.25rem; /* 20px */
+    --font-subheading: 1.5rem; /* 24px: subsection headings, and the lines under the title */
+    --font-heading: 2rem; /* 32px: section headings */
+    --font-title: 2.5rem; /* 40px */
+    --line-height: 1.5;
+
+    --gap-inner: 0.5rem; /* 8px: within a component */
+    --gap-block: 1rem; /* 16px: between the parts of a component */
+    --gap-content: 1.5rem; /* 24px: between a heading and its content, and between contents */
+    --gap-subsection: 2rem; /* 32px: before a subsection */
+    --gap-section: 3rem; /* 48px: between sections */
+
+    --line-thin: 1px;
+    --line-bar: 4px; /* the bar of a subsection heading */
+
+    --font-control: 11px;
+    --height-control: 24px;
+    --radius-control: 6px;
+
+    --background: white;
+    --text: black;
+    --rule: color-mix(in srgb, var(--text) 25%, var(--background));
+    --accent: dodgerblue;
+    --highlight: color-mix(in srgb, var(--accent) 10%, var(--background));
+}
+
+/* ---------------- page ---------------- */
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+}
+
+body {
+    background: var(--background);
+    color: var(--text);
+    font-family: "Geist", sans-serif;
+    font-size: var(--font-body);
+    line-height: var(--line-height);
+}
+
+main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-section);
+    width: max-content;
+    min-width: 50%;
+    max-width: calc(100% - 2 * var(--gap-block));
+    margin: var(--gap-section) auto;
+}
+
+section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-content);
+}
+
+/* NOTE: Everything in the sections fills the page without an intrinsic width of its own (a percentage
+   minimum width counts as zero there), so that the max-content width of the page is that of the header. */
+section > * {
+    width: 0;
+    min-width: 100%;
+}
+
+img {
+    display: block;
+    height: auto;
+}
+
+/* ---------------- texts ---------------- */
+
+header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-inner);
+    text-align: center;
+}
+
+h1 {
+    font-size: var(--font-title);
+}
+
+header p,
+header nav {
+    font-size: var(--font-subheading);
+}
+
+h2 {
+    padding-bottom: var(--gap-inner);
+    border-bottom: var(--line-thin) solid var(--rule);
+    font-size: var(--font-heading);
+}
+
+h3 {
+    padding-left: var(--gap-inner);
+    border-left: var(--line-bar) solid var(--text);
+    font-size: var(--font-subheading);
+}
+
+/* NOTE: The margin adds to the gap, so that a subsection is farther from the content before it. */
+section > * + h3 {
+    margin-top: calc(var(--gap-subsection) - var(--gap-content));
+}
+
+a {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+pre {
+    padding: var(--gap-block);
+    border: var(--line-thin) solid var(--rule);
+    font-size: var(--font-small);
+    overflow-x: auto;
+}
+
+ol {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-inner);
+    padding-left: var(--gap-content);
+}
+
+/* ---------------- viewers ---------------- */
+
+.viewer {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    user-select: none;
+}
+
+.viewer > canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+}
+
+/* NOTE: On a touch screen, a horizontal drag turns the camera, and a vertical one still scrolls the page. */
+.viewer.turnable {
+    touch-action: pan-y;
+    cursor: grab;
+}
+
+.viewer.turnable:active {
+    cursor: grabbing;
+}
+
+.controls {
+    position: absolute;
+    top: var(--gap-inner);
+    left: var(--gap-inner);
+    display: flex;
+    gap: var(--gap-inner);
+}
+
+.panel {
+    position: absolute;
+    top: var(--gap-inner);
+    right: var(--gap-inner);
+    max-height: calc(100% - 2 * var(--gap-inner));
+    overflow-y: auto;
+    --tp-base-font-family: "Geist", sans-serif;
+    --tp-base-background-color: color-mix(in srgb, var(--text) 5%, var(--background));
+    --tp-container-background-color: transparent;
+    --tp-container-background-color-hover: var(--highlight);
+    --tp-container-background-color-focus: var(--highlight);
+    --tp-container-background-color-active: var(--highlight);
+    --tp-container-foreground-color: var(--text);
+    --tp-label-foreground-color: var(--text);
+    --tp-input-background-color: var(--background);
+    --tp-input-background-color-hover: var(--highlight);
+    --tp-input-background-color-focus: var(--highlight);
+    --tp-input-background-color-active: var(--highlight);
+    --tp-input-foreground-color: var(--text);
+    --tp-monitor-background-color: var(--background);
+    --tp-monitor-foreground-color: var(--text);
+    --tp-button-background-color: var(--accent);
+    --tp-button-background-color-hover: var(--accent);
+    --tp-button-background-color-focus: var(--accent);
+    --tp-button-background-color-active: var(--accent);
+    --tp-button-foreground-color: var(--background);
+}
+
+/* NOTE: These are internal names of Tweakpane 4.0.5, whose public variables cannot tell the title from a folder,
+   nor the line of a slider from the text of an input. */
+.panel .tp-rotv_b {
+    --cnt-bg: var(--accent);
+    --cnt-bg-h: var(--accent);
+    --cnt-bg-f: var(--accent);
+    --cnt-bg-a: var(--accent);
+    --cnt-fg: var(--background);
+    font-weight: bold;
+}
+
+.panel .tp-sldv {
+    --in-fg: var(--accent);
+}
+
+/* ---------------- buttons ---------------- */
+
+.buttons button {
+    height: var(--height-control);
+    padding: 0 var(--gap-inner);
+    border: var(--line-thin) solid var(--accent);
+    border-radius: var(--radius-control);
+    background: var(--background);
+    color: var(--accent);
+    font: inherit;
+    font-size: var(--font-control);
+    font-weight: bold;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.buttons button:hover {
+    background: var(--highlight);
+}
+
+.buttons button[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--background);
+}
