@@ -407,7 +407,7 @@ float sdfJulia(Fractal fractal, vec4 z, vec4 c) {
     }
 
     float r = length(z);
-    return safeDiv(r == 0.0f ? r : r * log(r), 2.0f * length(dz));
+    return rDiv(r == 0.0f ? r : r * log(r), 2.0f * length(dz));
 }
 
 // Reference: Yumei Dang et al., "Hypercomplex Iterations, Distance Estimation and Higher Dimensional Fractals", 2002
@@ -426,7 +426,7 @@ float sdfMandelbrot(Fractal fractal, vec4 z, vec4 c) {
     }
 
     float r = length(z);
-    return safeDiv(r == 0.0f ? r : r * log(r), 2.0f * length(dz));
+    return rDiv(r == 0.0f ? r : r * log(r), 2.0f * length(dz));
 }
 
 #if MANDELBULB_SDF_TYPE == 0
@@ -446,7 +446,7 @@ float sdfMandelbulb(Fractal fractal, vec3 z, vec3 c) {
     }
 
     float r = length(z);
-    return safeDiv(r == 0.0f ? r : r * log(r), 2.0f * length(dz));
+    return rDiv(r == 0.0f ? r : r * log(r), 2.0f * length(dz));
 }
 #elif MANDELBULB_SDF_TYPE == 1
 float sdfMandelbulb(Fractal fractal, vec3 z, vec3 c) {
@@ -464,7 +464,7 @@ float sdfMandelbulb(Fractal fractal, vec3 z, vec3 c) {
     }
 
     float r = length(z);
-    return safeDiv(r == 0.0f ? r : r * log(r), 2.0f * dz);
+    return rDiv(r == 0.0f ? r : r * log(r), 2.0f * dz);
 }
 #endif
 
