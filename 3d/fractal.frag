@@ -188,7 +188,7 @@ layout(location = 1) out vec4 oFragColor;
 
 // ================ functions ================ //
 
-// ---------------- utilities ---------------- //
+// ---------------- real ---------------- //
 
 const float pi = radians(180.0f);
 const float epsilon = 1.0f / float(1 << 24);
@@ -215,30 +215,6 @@ float rATan(float r1, float r2) { return r2 == 0.0f && r1 == 0.0f ? 0.0f : atan(
 vec3 rNormalize(vec2 r) { return rDiv(r, length(r)); }
 vec3 rNormalize(vec3 r) { return rDiv(r, length(r)); }
 vec3 rNormalize(vec4 r) { return rDiv(r, length(r)); }
-
-// ---------------- primitives ---------------- //
-
-float sdfSphere(Sphere sphere, vec3 position) { return length(position - sphere.position) - sphere.radius; }
-
-Intersection intersectSphere(Sphere sphere, Line line) {
-    vec3 difference = line.position - sphere.position;
-    float a = dot(line.direction, line.direction);
-    float b = 2.0f * dot(difference, line.direction);
-    float c = dot(difference, difference) - rPow(sphere.radius, 2u);
-    float d = rPow(b, 2u) - 4.0f * a * c;
-    float t = (-b - sqrt(d)) / (2.0f * a);
-    vec3 position = line.position + t * line.direction;
-    bool intersected = d >= 0.0f;
-    return Intersection(position, intersected);
-}
-
-Intersection intersectPlane(Plane plane, Line line) {
-    float a = dot(plane.normal, line.direction);
-    float t = dot(plane.normal, plane.position - line.position) / a;
-    vec3 position = line.position + t * line.direction;
-    bool intersected = a < 0.0f && t > 0.0f;
-    return Intersection(position, intersected);
-}
 
 // ---------------- trinion ---------------- //
 
@@ -301,7 +277,7 @@ vec4 qPow(vec4 q, uint n) {
     return p;
 }
 
-// ---------------- dual ---------------- //
+// ---------------- dual real ---------------- //
 
 struct DualR {
     float r;
@@ -587,6 +563,28 @@ vec3 computeNormalFractal(Fractal fractal, vec3 position) {
 }
 
 // ---------------- sphere tracing ---------------- //
+
+float sdfSphere(Sphere sphere, vec3 position) { return length(position - sphere.position) - sphere.radius; }
+
+Intersection intersectSphere(Sphere sphere, Line line) {
+    vec3 difference = line.position - sphere.position;
+    float a = dot(line.direction, line.direction);
+    float b = 2.0f * dot(difference, line.direction);
+    float c = dot(difference, difference) - rPow(sphere.radius, 2u);
+    float d = rPow(b, 2u) - 4.0f * a * c;
+    float t = (-b - sqrt(d)) / (2.0f * a);
+    vec3 position = line.position + t * line.direction;
+    bool intersected = d >= 0.0f;
+    return Intersection(position, intersected);
+}
+
+Intersection intersectPlane(Plane plane, Line line) {
+    float a = dot(plane.normal, line.direction);
+    float t = dot(plane.normal, plane.position - line.position) / a;
+    vec3 position = line.position + t * line.direction;
+    bool intersected = a < 0.0f && t > 0.0f;
+    return Intersection(position, intersected);
+}
 
 Intersection intersectBoundingSphere(Sphere boundingSphere, Line line) {
     float sdfValue = sdfSphere(boundingSphere, line.position);
