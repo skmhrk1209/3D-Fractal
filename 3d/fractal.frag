@@ -244,7 +244,7 @@ vec2 cInv(vec2 c) { return rDiv(cConj(c), dot(c, c)); }
 vec2 cDiv(vec2 c1, vec2 c2) { return cMul(c1, cInv(c2)); }
 
 vec2 cSqrt(vec2 c) {
-    float a = sqrt((length(c) + abs(c.x)) / 2.0f);
+    float a = rSqrt((length(c) + abs(c.x)) / 2.0f);
     float b = rDiv(c.y, 2.0f * a);
     return c.x >= 0.0f ? vec2(a, b) : c.y >= 0.0f ? vec2(b, a) : vec2(-b, -a);
 }
@@ -281,7 +281,7 @@ vec3 tPow(vec3 t, uint n) {
     float a = rATan(t.z, length(t.xy));
     float b = rATan(t.y, t.x);
 
-    r = rPow(r, n);
+    r = rPow(r, float(n));
     a = a * float(n);
     b = b * float(n);
 
@@ -353,7 +353,7 @@ DualR drSqrt(DualR dr) { return DualR(rSqrt(dr.r), dr.d / 2.0f / max(rSqrt(dr.r)
 
 DualR drCos(DualR dr) { return DualR(cos(dr.r), dr.d * -sin(dr.r)); }
 DualR drSin(DualR dr) { return DualR(sin(dr.r), dr.d * cos(dr.r)); }
-DualR drTan(DualR dr) { return DualR(tan(dr.r), dr.d / rPow(cos(dr.r), 2u)); }
+DualR drTan(DualR dr) { return DualR(tan(dr.r), rDiv(dr.d, rPow(cos(dr.r), 2u))); }
 
 DualR drACos(DualR dr) { return DualR(rACos(dr.r), dr.d / -max(rSqrt(1.0f - rPow(dr.r, 2u)), epsilon)); }
 DualR drASin(DualR dr) { return DualR(rASin(dr.r), dr.d / max(rSqrt(1.0f - rPow(dr.r, 2u)), epsilon)); }
@@ -455,7 +455,7 @@ DualT dtPow(DualT dt, uint n) {
     DualR da = drATan(dz, dcLength(DualC(dt.r.xy, dt.d.xy)));
     DualR db = drATan(dy, dx);
 
-    dr = drPow(dr, n);
+    dr = drPow(dr, float(n));
     da = drMul(da, DualR(float(n), 0.0f));
     db = drMul(db, DualR(float(n), 0.0f));
 
@@ -577,7 +577,7 @@ float sdfMandelbulb(Fractal fractal, vec3 z, vec3 c) {
     float dc = 1.0f;
 
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        float zp = rPow(length(z), fractal.power - 1u);
+        float zp = rPow(length(z), float(fractal.power - 1u));
 
         z = tAdd(tPow(z, fractal.power), c);
         dz = float(fractal.power) * zp * dz + dc;
@@ -693,9 +693,9 @@ Intersection intersectSphere(Sphere sphere, Line line) {
     vec3 difference = line.position - sphere.position;
     float a = dot(line.direction, line.direction);
     float b = 2.0f * dot(difference, line.direction);
-    float c = dot(difference, difference) - rPow(sphere.radius, 2u);
+    float c = dot(difference, difference) - rPow(sphere.radius, 2.0f);
     float d = rPow(b, 2u) - 4.0f * a * c;
-    float t = (-b - sqrt(d)) / (2.0f * a);
+    float t = (-b - rSqrt(d)) / (2.0f * a);
     vec3 position = line.position + t * line.direction;
     bool intersected = d >= 0.0f;
     return Intersection(position, intersected);
@@ -843,7 +843,7 @@ float computeOcclusion(uint tracingType, Scene scene, Config config, SceneInters
 // Reference: Inigo Quilez, https://iquilezles.org/articles/rmshadows
 float computeShadow(Scene scene, Config config, SceneIntersection sceneIntersection, float convergenceTolerance,
                     inout uint maxNumIterations) {
-    vec3 lightDirection = normalize(-scene.directionalLight.direction);
+    vec3 lightDirection = rNormalize(-scene.directionalLight.direction);
     float distanceOffset = convergenceTolerance * config.sphereTracer.secondaryRayOffset;
     Line ray = spawnRay(sceneIntersection, lightDirection, distanceOffset);
     Intersection intersection = intersectPlane(scene.groundObject.plane, ray);
@@ -1043,7 +1043,7 @@ vec3 sampleDirectionCosineHemisphere(vec2 random2D) {
 
 // Reference: Eric Heitz, "Sampling the GGX Distribution of Visible Normals", 2018
 vec3 sampleMicrofacetNormalGGX(vec3 outgoingDirection, float alpha, vec2 random2D) {
-    vec3 hemisphereDirection = normalize(vec3(alpha * outgoingDirection.xy, outgoingDirection.z));
+    vec3 hemisphereDirection = rNormalize(vec3(alpha * outgoingDirection.xy, outgoingDirection.z));
     float sinTheta = length(hemisphereDirection.xy);
     vec3 tangent =
         sinTheta > 0.0f ? vec3(-hemisphereDirection.y, hemisphereDirection.x, 0.0f) / sinTheta : vec3(1.0f, 0.0f, 0.0f);
@@ -1056,7 +1056,7 @@ vec3 sampleMicrofacetNormalGGX(vec3 outgoingDirection, float alpha, vec2 random2
     float y = mix(halfChord, point.y, scale);
     float z = rSqrt(1.0f - rPow(x, 2u) - rPow(y, 2u));
     vec3 hemisphereNormal = convertToWorld(hemisphereBasis, vec3(x, y, z));
-    vec3 microfacetNormal = normalize(vec3(alpha * hemisphereNormal.xy, max(hemisphereNormal.z, 0.0f)));
+    vec3 microfacetNormal = rNormalize(vec3(alpha * hemisphereNormal.xy, max(hemisphereNormal.z, 0.0f)));
     return microfacetNormal;
 }
 
@@ -1091,13 +1091,13 @@ DirectionSample sampleDirectionDiffuse(Material material, vec3 outgoingDirection
 float ndfGGX(vec3 microfacetNormal, float alpha) {
     float cosTheta = microfacetNormal.z;
     float sinTheta = length(microfacetNormal.xy);
-    return 1.0f / (pi * rPow(rPow(sinTheta, 2u) / alpha + rPow(cosTheta, 2u) * alpha, 2u));
+    return 1.0f / (pi * rPow(rPow(sinTheta, 2u) / alpha + rPow(cosTheta, 2u) * alpha, 2.0f));
 }
 
 // Reference: Eric Heitz, "Understanding the Masking-Shadowing Function in Microfacet-Based BRDFs", 2014
 float computeLambdaGGX(vec3 direction, float alpha) {
     float tanTheta = length(direction.xy) / direction.z;
-    return (-1.0f + sqrt(1.0f + rPow(tanTheta * alpha, 2u))) / 2.0f;
+    return (-1.0f + rSqrt(1.0f + rPow(tanTheta * alpha, 2u))) / 2.0f;
 }
 
 // Reference: Eric Heitz, "Understanding the Masking-Shadowing Function in Microfacet-Based BRDFs", 2014
@@ -1113,8 +1113,8 @@ float computeMaskingShadowingGGX(vec3 incidentDirection, vec3 outgoingDirection,
 vec3 brdfSpecular(Material material, vec3 incidentDirection, vec3 outgoingDirection) {
     if (incidentDirection.z <= 0.0f || outgoingDirection.z <= 0.0f)
         return vec3(0.0f);
-    float alpha = rPow(material.specularRoughness, 2u);
-    vec3 microfacetNormal = normalize(incidentDirection + outgoingDirection);
+    float alpha = rPow(material.specularRoughness, 2.0f);
+    vec3 microfacetNormal = rNormalize(incidentDirection + outgoingDirection);
     float D = ndfGGX(microfacetNormal, alpha);
     float G = computeMaskingShadowingGGX(incidentDirection, outgoingDirection, alpha);
     vec3 brdfValue = vec3(D * G / (4.0f * incidentDirection.z * outgoingDirection.z));
@@ -1124,8 +1124,8 @@ vec3 brdfSpecular(Material material, vec3 incidentDirection, vec3 outgoingDirect
 float pdfDirectionSpecular(Material material, vec3 incidentDirection, vec3 outgoingDirection) {
     if (incidentDirection.z <= 0.0f || outgoingDirection.z <= 0.0f)
         return 0.0f;
-    float alpha = rPow(material.specularRoughness, 2u);
-    vec3 microfacetNormal = normalize(incidentDirection + outgoingDirection);
+    float alpha = rPow(material.specularRoughness, 2.0f);
+    vec3 microfacetNormal = rNormalize(incidentDirection + outgoingDirection);
     float D = ndfGGX(microfacetNormal, alpha);
     float G = computeMaskingGGX(outgoingDirection, alpha);
     float pdfValue = D * G / (4.0f * outgoingDirection.z);
@@ -1135,7 +1135,7 @@ float pdfDirectionSpecular(Material material, vec3 incidentDirection, vec3 outgo
 DirectionSample sampleDirectionSpecular(Material material, vec3 outgoingDirection, vec2 random2D) {
     if (outgoingDirection.z <= 0.0f)
         return DirectionSample(vec3(0.0f), vec3(0.0f));
-    float alpha = rPow(material.specularRoughness, 2u);
+    float alpha = rPow(material.specularRoughness, 2.0f);
     vec3 microfacetNormal = sampleMicrofacetNormalGGX(outgoingDirection, alpha, random2D);
     vec3 incidentDirection = reflect(-outgoingDirection, microfacetNormal);
     float pdfValue = pdfDirectionSpecular(material, incidentDirection, outgoingDirection);
@@ -1154,7 +1154,7 @@ float computeFresnelReflectanceSchlick(float refractiveIndex, float cosTheta) {
 vec3 brdfRoughPlastic(Material material, vec3 incidentDirection, vec3 outgoingDirection) {
     if (incidentDirection.z <= 0.0f || outgoingDirection.z <= 0.0f)
         return vec3(0.0f);
-    vec3 microfacetNormal = normalize(incidentDirection + outgoingDirection);
+    vec3 microfacetNormal = rNormalize(incidentDirection + outgoingDirection);
     float cosTheta = dot(outgoingDirection, microfacetNormal);
     float specularReflectance = computeFresnelReflectanceSchlick(material.refractiveIndex, cosTheta);
     vec3 brdfValueSpecular = brdfSpecular(material, incidentDirection, outgoingDirection);
@@ -1225,7 +1225,7 @@ Material getMaterial(Scene scene, SceneIntersection sceneIntersection) {
 vec3 computeDirectRadiance(Scene scene, Config config, SceneIntersection sceneIntersection, mat3 surfaceBasis,
                            vec3 outgoingDirection, float convergenceTolerance, inout uint maxNumIterations) {
     Material material = getMaterial(scene, sceneIntersection);
-    vec3 lightDirection = normalize(-scene.directionalLight.direction);
+    vec3 lightDirection = rNormalize(-scene.directionalLight.direction);
     vec3 incidentDirection = convertToLocal(surfaceBasis, lightDirection);
     vec3 brdfValue = brdf(material, incidentDirection, outgoingDirection);
     if (length(brdfValue) == 0.0f)
@@ -1302,7 +1302,7 @@ vec3 pathTracingExact(Scene scene, Config config, Line ray, float pixelAngle, in
 float computeAngularRadius(float solidAngle) { return rACos(1.0f - solidAngle / (2.0f * pi)); }
 
 vec3 computeRadianceGround(Scene scene) {
-    vec3 lightDirection = normalize(-scene.directionalLight.direction);
+    vec3 lightDirection = rNormalize(-scene.directionalLight.direction);
     float cosTheta = max(dot(lightDirection, scene.groundObject.plane.normal), 0.0f);
     vec3 irradiance = scene.directionalLight.irradiance * cosTheta + scene.environmentLight.radiance * pi;
     vec3 radiance = scene.groundObject.material.diffuseReflectance / pi * irradiance;
@@ -1358,7 +1358,7 @@ vec3 computeOcclusionDiffuse(Scene scene, Config config, SceneIntersection scene
         if (pdfValue <= 0.0f)
             continue;
 
-        vec3 microfacetNormal = normalize(incidentDirection + outgoingDirection);
+        vec3 microfacetNormal = rNormalize(incidentDirection + outgoingDirection);
         float cosTheta = dot(outgoingDirection, microfacetNormal);
         float specularReflectance =
             material.type == 0u ? 0.0f : computeFresnelReflectanceSchlick(material.refractiveIndex, cosTheta);
@@ -1408,7 +1408,7 @@ vec3 computeOcclusionSpecular(Scene scene, Config config, SceneIntersection scen
         if (pdfValue <= 0.0f)
             continue;
 
-        vec3 microfacetNormal = normalize(incidentDirection + outgoingDirection);
+        vec3 microfacetNormal = rNormalize(incidentDirection + outgoingDirection);
         float cosTheta = dot(outgoingDirection, microfacetNormal);
         float specularReflectance = computeFresnelReflectanceSchlick(material.refractiveIndex, cosTheta);
 
@@ -1482,7 +1482,7 @@ Line getRay(Camera camera, vec2 fragCoord) {
     mat4 pixelToWorld = cameraToWorld * pixelToCamera;
     vec4 rayPosition = cameraToWorld * vec4(0.0f, 0.0f, 0.0f, 1.0f);
     vec4 rayDirection = pixelToWorld * vec4(fragCoord, 1.0f, 0.0f);
-    return Line(rayPosition.xyz, normalize(rayDirection.xyz));
+    return Line(rayPosition.xyz, rNormalize(rayDirection.xyz));
 }
 
 float getPixelAngle(Camera camera, vec2 fragCoord) {
@@ -1491,8 +1491,8 @@ float getPixelAngle(Camera camera, vec2 fragCoord) {
     float pixelArea = abs(determinant(pixelToCamera));
     float pixelDistance = length(pixelPosition.xyz);
     float cosTheta = pixelPosition.z / pixelDistance;
-    float solidAngle = pixelArea * cosTheta / rPow(pixelDistance, 2u);
-    return sqrt(solidAngle);
+    float solidAngle = pixelArea * cosTheta / rPow(pixelDistance, 2.0f);
+    return rSqrt(solidAngle);
 }
 
 // ---------------- color ---------------- //
