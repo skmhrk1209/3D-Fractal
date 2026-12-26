@@ -202,9 +202,9 @@ float rPow(float r, uint n) {
 }
 
 float rDiv(float r1, float r2) { return r1 == 0.0f ? r1 : r1 / r2; }
-vec3 rDiv(vec2 r1, float r2) { return mix(r1 / r2, r1, equal(r1, vec3(0.0f))); }
+vec2 rDiv(vec2 r1, float r2) { return mix(r1 / r2, r1, equal(r1, vec2(0.0f))); }
 vec3 rDiv(vec3 r1, float r2) { return mix(r1 / r2, r1, equal(r1, vec3(0.0f))); }
-vec3 rDiv(vec4 r1, float r2) { return mix(r1 / r2, r1, equal(r1, vec3(0.0f))); }
+vec4 rDiv(vec4 r1, float r2) { return mix(r1 / r2, r1, equal(r1, vec4(0.0f))); }
 
 float rSqrt(float r) { return sqrt(max(r, 0.0f)); }
 
@@ -212,9 +212,9 @@ float rACos(float r) { return acos(clamp(r, -1.0f, 1.0f)); }
 float rASin(float r) { return asin(clamp(r, -1.0f, 1.0f)); }
 float rATan(float r1, float r2) { return r2 == 0.0f && r1 == 0.0f ? 0.0f : atan(r1, r2); }
 
-vec3 rNormalize(vec2 r) { return rDiv(r, length(r)); }
+vec2 rNormalize(vec2 r) { return rDiv(r, length(r)); }
 vec3 rNormalize(vec3 r) { return rDiv(r, length(r)); }
-vec3 rNormalize(vec4 r) { return rDiv(r, length(r)); }
+vec4 rNormalize(vec4 r) { return rDiv(r, length(r)); }
 
 // ---------------- trinion ---------------- //
 
