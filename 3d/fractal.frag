@@ -302,47 +302,47 @@ vec4 qPower(vec4 q, uint n) {
 
 // ---------------- dual ---------------- //
 
-struct Dual {
+struct DualR {
     float r;
     float d;
 };
 
-Dual dAdd(Dual d1, Dual d2) { return Dual(d1.r + d2.r, d1.d + d2.d); }
+DualR dAdd(DualR dr1, DualR dr2) { return DualR(dr1.r + dr2.r, dr1.d + dr2.d); }
 
-Dual dSub(Dual d1, Dual d2) { return Dual(d1.r - d2.r, d1.d - d2.d); }
+DualR dSub(DualR dr1, DualR dr2) { return DualR(dr1.r - dr2.r, dr1.d - dr2.d); }
 
-Dual dMul(Dual d1, Dual d2) { return Dual(d1.r * d2.r, d1.d * d2.r + d1.r * d2.d); }
+DualR dMul(DualR dr1, DualR dr2) { return DualR(dr1.r * dr2.r, dr1.d * dr2.r + dr1.r * dr2.d); }
 
-Dual dDiv(Dual d1, Dual d2) { return Dual(d1.r / d2.r, (d1.d * d2.r - d1.r * d2.d) / (d2.r * d2.r)); }
+DualR dDiv(DualR dr1, DualR dr2) { return DualR(dr1.r / dr2.r, (dr1.d * dr2.r - dr1.r * dr2.d) / (dr2.r * dr2.r)); }
 
-Dual dPower(Dual d, uint n) { return Dual(power(d.r, n), d.d * float(n) * power(d.r, n - 1u)); }
+DualR dPower(DualR dr, uint n) { return DualR(power(dr.r, n), dr.d * float(n) * power(dr.r, n - 1u)); }
 
-Dual dSqrt(Dual d) { return Dual(sqrt(d.r), d.d * 0.5f / sqrt(d.r)); }
+DualR dSqrt(DualR dr) { return DualR(sqrt(dr.r), dr.d * 0.5f / sqrt(dr.r)); }
 
-Dual dCos(Dual d) { return Dual(cos(d.r), d.d * -sin(d.r)); }
+DualR dCos(DualR dr) { return DualR(cos(dr.r), dr.d * -sin(dr.r)); }
 
-Dual dSin(Dual d) { return Dual(sin(d.r), d.d * cos(d.r)); }
+DualR dSin(DualR dr) { return DualR(sin(dr.r), dr.d * cos(dr.r)); }
 
-Dual dTan(Dual d) { return Dual(tan(d.r), d.d / power(cos(d.r), 2u)); }
+DualR dTan(DualR dr) { return DualR(tan(dr.r), dr.d / power(cos(dr.r), 2u)); }
 
-Dual dACos(Dual d) { return Dual(acos(d.r), d.d / -sqrt(1.0f - power(d.r, 2u))); }
+DualR dACos(DualR dr) { return DualR(acos(dr.r), dr.d / -sqrt(1.0f - power(dr.r, 2u))); }
 
-Dual dASin(Dual d) { return Dual(asin(d.r), d.d / sqrt(1.0f - power(d.r, 2u))); }
+DualR dASin(DualR dr) { return DualR(asin(dr.r), dr.d / sqrt(1.0f - power(dr.r, 2u))); }
 
-Dual dATan(Dual d1, Dual d2) {
-    return Dual(atan(d1.r, d2.r), (d1.d * d2.r - d1.r * d2.d) / (d1.r * d1.r + d2.r * d2.r));
+DualR dATan(DualR dr1, DualR dr2) {
+    return DualR(atan(dr1.r, dr2.r), (dr1.d * dr2.r - dr1.r * dr2.d) / (dr1.r * dr1.r + dr2.r * dr2.r));
 }
 
-Dual dSafeDiv(Dual d1, Dual d2) { return Dual(safeDiv(d1.r, d2.r), safeDiv(d1.d * d2.r - d1.r * d2.d, d2.r * d2.r)); }
+DualR dSafeDiv(DualR dr1, DualR dr2) { return DualR(safeDiv(dr1.r, dr2.r), safeDiv(dr1.d * dr2.r - dr1.r * dr2.d, dr2.r * dr2.r)); }
 
-Dual dSafeSqrt(Dual d) { return Dual(safeSqrt(d.r), d.d * 0.5f / max(safeSqrt(d.r), epsilon)); }
+DualR dSafeSqrt(DualR dr) { return DualR(safeSqrt(dr.r), dr.d * 0.5f / max(safeSqrt(dr.r), epsilon)); }
 
-Dual dSafeACos(Dual d) { return Dual(safeACos(d.r), d.d / -max(safeSqrt(1.0f - power(d.r, 2u)), epsilon)); }
+DualR dSafeACos(DualR dr) { return DualR(safeACos(dr.r), dr.d / -max(safeSqrt(1.0f - power(dr.r, 2u)), epsilon)); }
 
-Dual dSafeASin(Dual d) { return Dual(safeASin(d.r), d.d / max(safeSqrt(1.0f - power(d.r, 2u)), epsilon)); }
+DualR dSafeASin(DualR dr) { return DualR(safeASin(dr.r), dr.d / max(safeSqrt(1.0f - power(dr.r, 2u)), epsilon)); }
 
-Dual dSafeATan(Dual d1, Dual d2) {
-    return Dual(safeATan(d1.r, d2.r), safeDiv(d1.d * d2.r - d1.r * d2.d, d1.r * d1.r + d2.r * d2.r));
+DualR dSafeATan(DualR dr1, DualR dr2) {
+    return DualR(safeATan(dr1.r, dr2.r), safeDiv(dr1.d * dr2.r - dr1.r * dr2.d, dr1.r * dr1.r + dr2.r * dr2.r));
 }
 
 // ---------------- dual trinion ---------------- //
@@ -357,46 +357,46 @@ DualT dtAdd(DualT dt1, DualT dt2) { return DualT(tAdd(dt1.r, dt2.r), tAdd(dt1.d,
 DualT dtSub(DualT dt1, DualT dt2) { return DualT(tSub(dt1.r, dt2.r), tSub(dt1.d, dt2.d)); }
 
 DualT dtMul(DualT dt1, DualT dt2) {
-    Dual dx1 = Dual(dt1.r.x, dt1.d.x);
-    Dual dy1 = Dual(dt1.r.y, dt1.d.y);
-    Dual dz1 = Dual(dt1.r.z, dt1.d.z);
+    DualR dx1 = DualR(dt1.r.x, dt1.d.x);
+    DualR dy1 = DualR(dt1.r.y, dt1.d.y);
+    DualR dz1 = DualR(dt1.r.z, dt1.d.z);
 
-    Dual dx2 = Dual(dt2.r.x, dt2.d.x);
-    Dual dy2 = Dual(dt2.r.y, dt2.d.y);
-    Dual dz2 = Dual(dt2.r.z, dt2.d.z);
+    DualR dx2 = DualR(dt2.r.x, dt2.d.x);
+    DualR dy2 = DualR(dt2.r.y, dt2.d.y);
+    DualR dz2 = DualR(dt2.r.z, dt2.d.z);
 
-    Dual dr1 = dSafeSqrt(dAdd(dPower(dx1, 2u), dAdd(dPower(dy1, 2u), dPower(dz1, 2u))));
-    Dual dr2 = dSafeSqrt(dAdd(dPower(dx2, 2u), dAdd(dPower(dy2, 2u), dPower(dz2, 2u))));
+    DualR dr1 = dSafeSqrt(dAdd(dPower(dx1, 2u), dAdd(dPower(dy1, 2u), dPower(dz1, 2u))));
+    DualR dr2 = dSafeSqrt(dAdd(dPower(dx2, 2u), dAdd(dPower(dy2, 2u), dPower(dz2, 2u))));
 
-    Dual da1 = dSafeASin(dSafeDiv(dz1, dr1));
-    Dual da2 = dSafeASin(dSafeDiv(dz2, dr2));
+    DualR da1 = dSafeASin(dSafeDiv(dz1, dr1));
+    DualR da2 = dSafeASin(dSafeDiv(dz2, dr2));
 
-    Dual db1 = dSafeATan(dy1, dx1);
-    Dual db2 = dSafeATan(dy2, dx2);
+    DualR db1 = dSafeATan(dy1, dx1);
+    DualR db2 = dSafeATan(dy2, dx2);
 
-    Dual dr = dMul(dr1, dr2);
-    Dual da = dAdd(da1, da2);
-    Dual db = dAdd(db1, db2);
+    DualR dr = dMul(dr1, dr2);
+    DualR da = dAdd(da1, da2);
+    DualR db = dAdd(db1, db2);
 
-    Dual dx = dMul(dr, dMul(dCos(da), dCos(db)));
-    Dual dy = dMul(dr, dMul(dCos(da), dSin(db)));
-    Dual dz = dMul(dr, dSin(da));
+    DualR dx = dMul(dr, dMul(dCos(da), dCos(db)));
+    DualR dy = dMul(dr, dMul(dCos(da), dSin(db)));
+    DualR dz = dMul(dr, dSin(da));
 
     return DualT(vec3(dx.r, dy.r, dz.r), vec3(dx.d, dy.d, dz.d));
 }
 
 DualT dtPower(DualT dt, uint n) {
-    Dual dx = Dual(dt.r.x, dt.d.x);
-    Dual dy = Dual(dt.r.y, dt.d.y);
-    Dual dz = Dual(dt.r.z, dt.d.z);
+    DualR dx = DualR(dt.r.x, dt.d.x);
+    DualR dy = DualR(dt.r.y, dt.d.y);
+    DualR dz = DualR(dt.r.z, dt.d.z);
 
-    Dual dr = dSafeSqrt(dAdd(dPower(dx, 2u), dAdd(dPower(dy, 2u), dPower(dz, 2u))));
-    Dual da = dSafeASin(dSafeDiv(dz, dr));
-    Dual db = dSafeATan(dy, dx);
+    DualR dr = dSafeSqrt(dAdd(dPower(dx, 2u), dAdd(dPower(dy, 2u), dPower(dz, 2u))));
+    DualR da = dSafeASin(dSafeDiv(dz, dr));
+    DualR db = dSafeATan(dy, dx);
 
     dr = dPower(dr, n);
-    da = dMul(da, Dual(float(n), 0.0f));
-    db = dMul(db, Dual(float(n), 0.0f));
+    da = dMul(da, DualR(float(n), 0.0f));
+    db = dMul(db, DualR(float(n), 0.0f));
 
     dx = dMul(dr, dMul(dCos(da), dCos(db)));
     dy = dMul(dr, dMul(dCos(da), dSin(db)));
