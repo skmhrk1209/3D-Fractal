@@ -193,27 +193,28 @@ layout(location = 1) out vec4 oFragColor;
 const float pi = radians(180.0f);
 const float epsilon = 1.0f / float(1 << 24);
 
-float power(float x, uint n) {
-    float xp = 1.0f;
+float rPow(float r, uint n) {
+    float p = 1.0f;
     for (uint i = 0u; i < n; ++i) {
-        xp *= x;
+        p *= r;
     }
-    return xp;
+    return p;
 }
 
-float safeDiv(float y, float x) { return y == 0.0f ? y : y / x; }
+float rDiv(float r1, float r2) { return r1 == 0.0f ? r1 : r1 / r2; }
+vec3 rDiv(vec2 r1, float r2) { return mix(r1 / r2, r1, equal(r1, vec3(0.0f))); }
+vec3 rDiv(vec3 r1, float r2) { return mix(r1 / r2, r1, equal(r1, vec3(0.0f))); }
+vec3 rDiv(vec4 r1, float r2) { return mix(r1 / r2, r1, equal(r1, vec3(0.0f))); }
 
-vec3 safeDiv(vec3 y, float x) { return mix(y / x, y, equal(y, vec3(0.0f))); }
+float rSqrt(float r) { return sqrt(max(r, 0.0f)); }
 
-float safeSqrt(float x) { return sqrt(max(x, 0.0f)); }
+float rACos(float r) { return acos(clamp(r, -1.0f, 1.0f)); }
+float rASin(float r) { return asin(clamp(r, -1.0f, 1.0f)); }
+float rATan(float r1, float r2) { return r2 == 0.0f && r1 == 0.0f ? 0.0f : atan(r1, r2); }
 
-float safeACos(float x) { return acos(clamp(x, -1.0f, 1.0f)); }
-
-float safeASin(float x) { return asin(clamp(x, -1.0f, 1.0f)); }
-
-float safeATan(float y, float x) { return x == 0.0f && y == 0.0f ? 0.0f : atan(y, x); }
-
-vec3 safeNormalize(vec3 v) { return safeDiv(v, length(v)); }
+vec3 rNormalize(vec2 r) { return rDiv(r, length(r)); }
+vec3 rNormalize(vec3 r) { return rDiv(r, length(r)); }
+vec3 rNormalize(vec4 r) { return rDiv(r, length(r)); }
 
 // ---------------- primitives ---------------- //
 
@@ -223,8 +224,8 @@ Intersection intersectSphere(Sphere sphere, Line line) {
     vec3 difference = line.position - sphere.position;
     float a = dot(line.direction, line.direction);
     float b = 2.0f * dot(difference, line.direction);
-    float c = dot(difference, difference) - power(sphere.radius, 2u);
-    float d = power(b, 2u) - 4.0f * a * c;
+    float c = dot(difference, difference) - rPow(sphere.radius, 2u);
+    float d = rPow(b, 2u) - 4.0f * a * c;
     float t = (-b - sqrt(d)) / (2.0f * a);
     vec3 position = line.position + t * line.direction;
     bool intersected = d >= 0.0f;
@@ -249,11 +250,11 @@ vec3 tMul(vec3 t1, vec3 t2) {
     float r1 = length(t1);
     float r2 = length(t2);
 
-    float a1 = safeASin(safeDiv(t1.z, r1));
-    float a2 = safeASin(safeDiv(t2.z, r2));
+    float a1 = rASin(rDiv(t1.z, r1));
+    float a2 = rASin(rDiv(t2.z, r2));
 
-    float b1 = safeATan(t1.y, t1.x);
-    float b2 = safeATan(t2.y, t2.x);
+    float b1 = rATan(t1.y, t1.x);
+    float b2 = rATan(t2.y, t2.x);
 
     float r = r1 * r2;
     float a = a1 + a2;
@@ -266,12 +267,12 @@ vec3 tMul(vec3 t1, vec3 t2) {
     return vec3(x, y, z);
 }
 
-vec3 tPower(vec3 t, uint n) {
+vec3 tPow(vec3 t, uint n) {
     float r = length(t);
-    float a = safeASin(safeDiv(t.z, r));
-    float b = safeATan(t.y, t.x);
+    float a = rASin(rDiv(t.z, r));
+    float b = rATan(t.y, t.x);
 
-    r = power(r, n);
+    r = rPow(r, n);
     a = a * float(n);
     b = b * float(n);
 
@@ -292,12 +293,12 @@ vec4 qMul(vec4 q1, vec4 q2) {
     return vec4(q1.x * q2.x - dot(q1.yzw, q2.yzw), q2.x * q1.yzw + q1.x * q2.yzw + cross(q1.yzw, q2.yzw));
 }
 
-vec4 qPower(vec4 q, uint n) {
-    vec4 qp = vec4(1.0f, vec3(0.0f));
+vec4 qPow(vec4 q, uint n) {
+    vec4 p = vec4(1.0f, vec3(0.0f));
     for (uint i = 0u; i < n; ++i) {
-        qp = qMul(qp, q);
+        p = qMul(p, q);
     }
-    return qp;
+    return p;
 }
 
 // ---------------- dual ---------------- //
@@ -313,36 +314,22 @@ DualR dSub(DualR dr1, DualR dr2) { return DualR(dr1.r - dr2.r, dr1.d - dr2.d); }
 
 DualR dMul(DualR dr1, DualR dr2) { return DualR(dr1.r * dr2.r, dr1.d * dr2.r + dr1.r * dr2.d); }
 
-DualR dDiv(DualR dr1, DualR dr2) { return DualR(dr1.r / dr2.r, (dr1.d * dr2.r - dr1.r * dr2.d) / (dr2.r * dr2.r)); }
+DualR dPow(DualR dr, uint n) { return DualR(rPow(dr.r, n), dr.d * float(n) * rPow(dr.r, n - 1u)); }
 
-DualR dPower(DualR dr, uint n) { return DualR(power(dr.r, n), dr.d * float(n) * power(dr.r, n - 1u)); }
-
-DualR dSqrt(DualR dr) { return DualR(sqrt(dr.r), dr.d * 0.5f / sqrt(dr.r)); }
-
-DualR dCos(DualR dr) { return DualR(cos(dr.r), dr.d * -sin(dr.r)); }
-
-DualR dSin(DualR dr) { return DualR(sin(dr.r), dr.d * cos(dr.r)); }
-
-DualR dTan(DualR dr) { return DualR(tan(dr.r), dr.d / power(cos(dr.r), 2u)); }
-
-DualR dACos(DualR dr) { return DualR(acos(dr.r), dr.d / -sqrt(1.0f - power(dr.r, 2u))); }
-
-DualR dASin(DualR dr) { return DualR(asin(dr.r), dr.d / sqrt(1.0f - power(dr.r, 2u))); }
-
-DualR dATan(DualR dr1, DualR dr2) {
-    return DualR(atan(dr1.r, dr2.r), (dr1.d * dr2.r - dr1.r * dr2.d) / (dr1.r * dr1.r + dr2.r * dr2.r));
+DualR dDiv(DualR dr1, DualR dr2) {
+    return DualR(rDiv(dr1.r, dr2.r), rDiv(dr1.d * dr2.r - dr1.r * dr2.d, dr2.r * dr2.r));
 }
 
-DualR dSafeDiv(DualR dr1, DualR dr2) { return DualR(safeDiv(dr1.r, dr2.r), safeDiv(dr1.d * dr2.r - dr1.r * dr2.d, dr2.r * dr2.r)); }
+DualR dSqrt(DualR dr) { return DualR(rSqrt(dr.r), dr.d * 0.5f / max(rSqrt(dr.r), epsilon)); }
 
-DualR dSafeSqrt(DualR dr) { return DualR(safeSqrt(dr.r), dr.d * 0.5f / max(safeSqrt(dr.r), epsilon)); }
+DualR dCos(DualR dr) { return DualR(cos(dr.r), dr.d * -sin(dr.r)); }
+DualR dSin(DualR dr) { return DualR(sin(dr.r), dr.d * cos(dr.r)); }
+DualR dTan(DualR dr) { return DualR(tan(dr.r), dr.d / rPow(cos(dr.r), 2u)); }
 
-DualR dSafeACos(DualR dr) { return DualR(safeACos(dr.r), dr.d / -max(safeSqrt(1.0f - power(dr.r, 2u)), epsilon)); }
-
-DualR dSafeASin(DualR dr) { return DualR(safeASin(dr.r), dr.d / max(safeSqrt(1.0f - power(dr.r, 2u)), epsilon)); }
-
-DualR dSafeATan(DualR dr1, DualR dr2) {
-    return DualR(safeATan(dr1.r, dr2.r), safeDiv(dr1.d * dr2.r - dr1.r * dr2.d, dr1.r * dr1.r + dr2.r * dr2.r));
+DualR dACos(DualR dr) { return DualR(rACos(dr.r), dr.d / -max(rSqrt(1.0f - rPow(dr.r, 2u)), epsilon)); }
+DualR dASin(DualR dr) { return DualR(rASin(dr.r), dr.d / max(rSqrt(1.0f - rPow(dr.r, 2u)), epsilon)); }
+DualR dATan(DualR dr1, DualR dr2) {
+    return DualR(rATan(dr1.r, dr2.r), rDiv(dr1.d * dr2.r - dr1.r * dr2.d, dr1.r * dr1.r + dr2.r * dr2.r));
 }
 
 // ---------------- dual trinion ---------------- //
@@ -365,14 +352,14 @@ DualT dtMul(DualT dt1, DualT dt2) {
     DualR dy2 = DualR(dt2.r.y, dt2.d.y);
     DualR dz2 = DualR(dt2.r.z, dt2.d.z);
 
-    DualR dr1 = dSafeSqrt(dAdd(dPower(dx1, 2u), dAdd(dPower(dy1, 2u), dPower(dz1, 2u))));
-    DualR dr2 = dSafeSqrt(dAdd(dPower(dx2, 2u), dAdd(dPower(dy2, 2u), dPower(dz2, 2u))));
+    DualR dr1 = dSqrt(dAdd(dPow(dx1, 2u), dAdd(dPow(dy1, 2u), dPow(dz1, 2u))));
+    DualR dr2 = dSqrt(dAdd(dPow(dx2, 2u), dAdd(dPow(dy2, 2u), dPow(dz2, 2u))));
 
-    DualR da1 = dSafeASin(dSafeDiv(dz1, dr1));
-    DualR da2 = dSafeASin(dSafeDiv(dz2, dr2));
+    DualR da1 = dASin(dDiv(dz1, dr1));
+    DualR da2 = dASin(dDiv(dz2, dr2));
 
-    DualR db1 = dSafeATan(dy1, dx1);
-    DualR db2 = dSafeATan(dy2, dx2);
+    DualR db1 = dATan(dy1, dx1);
+    DualR db2 = dATan(dy2, dx2);
 
     DualR dr = dMul(dr1, dr2);
     DualR da = dAdd(da1, da2);
@@ -385,16 +372,16 @@ DualT dtMul(DualT dt1, DualT dt2) {
     return DualT(vec3(dx.r, dy.r, dz.r), vec3(dx.d, dy.d, dz.d));
 }
 
-DualT dtPower(DualT dt, uint n) {
+DualT dtPow(DualT dt, uint n) {
     DualR dx = DualR(dt.r.x, dt.d.x);
     DualR dy = DualR(dt.r.y, dt.d.y);
     DualR dz = DualR(dt.r.z, dt.d.z);
 
-    DualR dr = dSafeSqrt(dAdd(dPower(dx, 2u), dAdd(dPower(dy, 2u), dPower(dz, 2u))));
-    DualR da = dSafeASin(dSafeDiv(dz, dr));
-    DualR db = dSafeATan(dy, dx);
+    DualR dr = dSqrt(dAdd(dPow(dx, 2u), dAdd(dPow(dy, 2u), dPow(dz, 2u))));
+    DualR da = dASin(dDiv(dz, dr));
+    DualR db = dATan(dy, dx);
 
-    dr = dPower(dr, n);
+    dr = dPow(dr, n);
     da = dMul(da, DualR(float(n), 0.0f));
     db = dMul(db, DualR(float(n), 0.0f));
 
@@ -418,12 +405,12 @@ DualQ dqSub(DualQ dq1, DualQ dq2) { return DualQ(qSub(dq1.r, dq2.r), qSub(dq1.d,
 
 DualQ dqMul(DualQ dq1, DualQ dq2) { return DualQ(qMul(dq1.r, dq2.r), qAdd(qMul(dq1.d, dq2.r), qMul(dq1.r, dq2.d))); }
 
-DualQ dqPower(DualQ dq, uint n) {
-    DualQ dqp = DualQ(vec4(1.0f, vec3(0.0f)), vec4(0.0f, vec3(0.0f)));
+DualQ dqPow(DualQ dq, uint n) {
+    DualQ dp = DualQ(vec4(1.0f, vec3(0.0f)), vec4(0.0f, vec3(0.0f)));
     for (uint i = 0u; i < n; ++i) {
-        dqp = dqMul(dqp, dq);
+        dp = dqMul(dp, dq);
     }
-    return dqp;
+    return dp;
 }
 
 // ---------------- fractals ---------------- //
@@ -434,7 +421,7 @@ float sdfJulia(Fractal fractal, vec4 z, vec4 c) {
     vec4 dc = vec4(0.0f, 0.0f, 0.0f, 0.0f);
 
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        vec4 zp = qPower(z, fractal.power - 1u);
+        vec4 zp = qPow(z, fractal.power - 1u);
 
         z = qAdd(qMul(zp, z), c);
         dz = qAdd(float(fractal.power) * qMul(zp, dz), dc);
@@ -453,7 +440,7 @@ float sdfMandelbrot(Fractal fractal, vec4 z, vec4 c) {
     vec4 dc = vec4(1.0f, 0.0f, 0.0f, 0.0f);
 
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        vec4 zp = qPower(z, fractal.power - 1u);
+        vec4 zp = qPow(z, fractal.power - 1u);
 
         z = qAdd(qMul(zp, z), c);
         dz = qAdd(float(fractal.power) * qMul(zp, dz), dc);
@@ -472,10 +459,10 @@ float sdfMandelbulb(Fractal fractal, vec3 z, vec3 c) {
     vec3 dc = vec3(1.0f, 0.0f, 0.0f);
 
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        vec3 zp = tPower(z, fractal.power - 1u);
+        vec3 zp = tPow(z, fractal.power - 1u);
 
         // NOTE: The product of trinions does not make the power.
-        z = tAdd(tPower(z, fractal.power), c);
+        z = tAdd(tPow(z, fractal.power), c);
         dz = tAdd(float(fractal.power) * tMul(zp, dz), dc);
 
         if (length(z) > fractal.escapeCriterion)
@@ -491,9 +478,9 @@ float sdfMandelbulb(Fractal fractal, vec3 z, vec3 c) {
     float dc = 1.0f;
 
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        float zp = power(length(z), fractal.power - 1u);
+        float zp = rPow(length(z), fractal.power - 1u);
 
-        z = tAdd(tPower(z, fractal.power), c);
+        z = tAdd(tPow(z, fractal.power), c);
         dz = float(fractal.power) * zp * dz + dc;
 
         if (length(z) > fractal.escapeCriterion)
@@ -528,17 +515,17 @@ vec3 computeNormalJulia(Fractal fractal, vec4 z, vec4 c) {
     DualQ dcw = DualQ(c, vec4(0.0f, 0.0f, 0.0f, 0.0f));
 
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        dzx = dqAdd(dqPower(dzx, fractal.power), dcx);
-        dzy = dqAdd(dqPower(dzy, fractal.power), dcy);
-        dzz = dqAdd(dqPower(dzz, fractal.power), dcz);
-        dzw = dqAdd(dqPower(dzw, fractal.power), dcw);
+        dzx = dqAdd(dqPow(dzx, fractal.power), dcx);
+        dzy = dqAdd(dqPow(dzy, fractal.power), dcy);
+        dzz = dqAdd(dqPow(dzz, fractal.power), dcz);
+        dzw = dqAdd(dqPow(dzw, fractal.power), dcw);
 
         if (length(dzx.r) > fractal.escapeCriterion)
             break;
     }
 
     mat4 J = mat4(dzx.d, dzy.d, dzz.d, dzw.d);
-    return safeNormalize((dzx.r * J).xyz);
+    return rNormalize((dzx.r * J).xyz);
 }
 
 vec3 computeNormalMandelbrot(Fractal fractal, vec4 z, vec4 c) {
@@ -553,17 +540,17 @@ vec3 computeNormalMandelbrot(Fractal fractal, vec4 z, vec4 c) {
     DualQ dcw = DualQ(c, vec4(0.0f, 0.0f, 0.0f, 1.0f));
 
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        dzx = dqAdd(dqPower(dzx, fractal.power), dcx);
-        dzy = dqAdd(dqPower(dzy, fractal.power), dcy);
-        dzz = dqAdd(dqPower(dzz, fractal.power), dcz);
-        dzw = dqAdd(dqPower(dzw, fractal.power), dcw);
+        dzx = dqAdd(dqPow(dzx, fractal.power), dcx);
+        dzy = dqAdd(dqPow(dzy, fractal.power), dcy);
+        dzz = dqAdd(dqPow(dzz, fractal.power), dcz);
+        dzw = dqAdd(dqPow(dzw, fractal.power), dcw);
 
         if (length(dzx.r) > fractal.escapeCriterion)
             break;
     }
 
     mat4 J = mat4(dzx.d, dzy.d, dzz.d, dzw.d);
-    return safeNormalize((dzx.r * J).xyz);
+    return rNormalize((dzx.r * J).xyz);
 }
 
 vec3 computeNormalMandelbulb(Fractal fractal, vec3 z, vec3 c) {
@@ -576,16 +563,16 @@ vec3 computeNormalMandelbulb(Fractal fractal, vec3 z, vec3 c) {
     DualT dcz = DualT(c, vec3(0.0f, 0.0f, 1.0f));
 
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        dzx = dtAdd(dtPower(dzx, fractal.power), dcx);
-        dzy = dtAdd(dtPower(dzy, fractal.power), dcy);
-        dzz = dtAdd(dtPower(dzz, fractal.power), dcz);
+        dzx = dtAdd(dtPow(dzx, fractal.power), dcx);
+        dzy = dtAdd(dtPow(dzy, fractal.power), dcy);
+        dzz = dtAdd(dtPow(dzz, fractal.power), dcz);
 
         if (length(dzx.r) > fractal.escapeCriterion)
             break;
     }
 
     mat3 J = mat3(dzx.d, dzy.d, dzz.d);
-    return safeNormalize(dzx.r * J);
+    return rNormalize(dzx.r * J);
 }
 
 vec3 computeNormalFractal(Fractal fractal, vec3 position) {
@@ -907,7 +894,7 @@ vec2 sample2D(inout HammersleySampler sampler) {
 
 // Reference: G. E. P. Box and Mervin E. Muller, "A Note on the Generation of Random Normal Deviates", 1958
 vec2 samplePointStandardNormal(vec2 random2D) {
-    float radius = safeSqrt(-2.0f * log(1.0f - random2D.x));
+    float radius = rSqrt(-2.0f * log(1.0f - random2D.x));
     float angle = 2.0f * pi * random2D.y;
     vec2 point = radius * vec2(cos(angle), sin(angle));
     return point;
@@ -919,7 +906,7 @@ vec2 samplePointUniformDisk(vec2 random2D) {
     float y = 2.0f * random2D.y - 1.0f;
     bool steep = abs(x) < abs(y);
     float radius = steep ? y : x;
-    float ratio = steep ? safeDiv(x, y) : safeDiv(y, x);
+    float ratio = steep ? rDiv(x, y) : rDiv(y, x);
     float angle = 0.25f * pi * ratio;
     angle = steep ? 0.5f * pi - angle : angle;
     vec2 point = radius * vec2(cos(angle), sin(angle));
@@ -929,7 +916,7 @@ vec2 samplePointUniformDisk(vec2 random2D) {
 // Reference: Matt Pharr et al., "Physically Based Rendering: From Theory to Implementation", 2018
 vec3 sampleDirectionCosineHemisphere(vec2 random2D) {
     vec2 point = samplePointUniformDisk(random2D);
-    float z = safeSqrt(1.0f - dot(point, point));
+    float z = rSqrt(1.0f - dot(point, point));
     return vec3(point, z);
 }
 
@@ -942,11 +929,11 @@ vec3 sampleMicrofacetNormalGGX(vec3 outgoingDirection, float alpha, vec2 random2
     vec3 bitangent = cross(hemisphereDirection, tangent);
     mat3 hemisphereBasis = mat3(tangent, bitangent, hemisphereDirection);
     vec2 point = samplePointUniformDisk(random2D);
-    float halfChord = safeSqrt(1.0f - power(point.x, 2u));
+    float halfChord = rSqrt(1.0f - rPow(point.x, 2u));
     float scale = 0.5f * (1.0f + hemisphereDirection.z);
     float x = point.x;
     float y = mix(halfChord, point.y, scale);
-    float z = safeSqrt(1.0f - power(x, 2u) - power(y, 2u));
+    float z = rSqrt(1.0f - rPow(x, 2u) - rPow(y, 2u));
     vec3 hemisphereNormal = convertToWorld(hemisphereBasis, vec3(x, y, z));
     vec3 microfacetNormal = normalize(vec3(alpha * hemisphereNormal.xy, max(hemisphereNormal.z, 0.0f)));
     return microfacetNormal;
@@ -973,7 +960,7 @@ DirectionSample sampleDirectionDiffuse(Material material, vec3 outgoingDirection
     vec3 incidentDirection = sampleDirectionCosineHemisphere(random2D);
     float pdfValue = pdfDirectionDiffuse(incidentDirection, outgoingDirection);
     vec3 brdfValue = brdfDiffuse(material, incidentDirection, outgoingDirection);
-    vec3 weight = safeDiv(brdfValue * incidentDirection.z, pdfValue);
+    vec3 weight = rDiv(brdfValue * incidentDirection.z, pdfValue);
     return DirectionSample(incidentDirection, weight);
 }
 
@@ -983,13 +970,13 @@ DirectionSample sampleDirectionDiffuse(Material material, vec3 outgoingDirection
 float ndfGGX(vec3 microfacetNormal, float alpha) {
     float cosTheta = microfacetNormal.z;
     float sinTheta = length(microfacetNormal.xy);
-    return 1.0f / (pi * power(power(sinTheta, 2u) / alpha + power(cosTheta, 2u) * alpha, 2u));
+    return 1.0f / (pi * rPow(rPow(sinTheta, 2u) / alpha + rPow(cosTheta, 2u) * alpha, 2u));
 }
 
 // Reference: Eric Heitz, "Understanding the Masking-Shadowing Function in Microfacet-Based BRDFs", 2014
 float computeLambdaGGX(vec3 direction, float alpha) {
     float tanTheta = length(direction.xy) / direction.z;
-    return (-1.0f + sqrt(1.0f + power(tanTheta * alpha, 2u))) / 2.0f;
+    return (-1.0f + sqrt(1.0f + rPow(tanTheta * alpha, 2u))) / 2.0f;
 }
 
 // Reference: Eric Heitz, "Understanding the Masking-Shadowing Function in Microfacet-Based BRDFs", 2014
@@ -1005,7 +992,7 @@ float computeMaskingShadowingGGX(vec3 incidentDirection, vec3 outgoingDirection,
 vec3 brdfSpecular(Material material, vec3 incidentDirection, vec3 outgoingDirection) {
     if (incidentDirection.z <= 0.0f || outgoingDirection.z <= 0.0f)
         return vec3(0.0f);
-    float alpha = power(material.specularRoughness, 2u);
+    float alpha = rPow(material.specularRoughness, 2u);
     vec3 microfacetNormal = normalize(incidentDirection + outgoingDirection);
     float D = ndfGGX(microfacetNormal, alpha);
     float G = computeMaskingShadowingGGX(incidentDirection, outgoingDirection, alpha);
@@ -1016,7 +1003,7 @@ vec3 brdfSpecular(Material material, vec3 incidentDirection, vec3 outgoingDirect
 float pdfDirectionSpecular(Material material, vec3 incidentDirection, vec3 outgoingDirection) {
     if (incidentDirection.z <= 0.0f || outgoingDirection.z <= 0.0f)
         return 0.0f;
-    float alpha = power(material.specularRoughness, 2u);
+    float alpha = rPow(material.specularRoughness, 2u);
     vec3 microfacetNormal = normalize(incidentDirection + outgoingDirection);
     float D = ndfGGX(microfacetNormal, alpha);
     float G = computeMaskingGGX(outgoingDirection, alpha);
@@ -1027,20 +1014,20 @@ float pdfDirectionSpecular(Material material, vec3 incidentDirection, vec3 outgo
 DirectionSample sampleDirectionSpecular(Material material, vec3 outgoingDirection, vec2 random2D) {
     if (outgoingDirection.z <= 0.0f)
         return DirectionSample(vec3(0.0f), vec3(0.0f));
-    float alpha = power(material.specularRoughness, 2u);
+    float alpha = rPow(material.specularRoughness, 2u);
     vec3 microfacetNormal = sampleMicrofacetNormalGGX(outgoingDirection, alpha, random2D);
     vec3 incidentDirection = reflect(-outgoingDirection, microfacetNormal);
     float pdfValue = pdfDirectionSpecular(material, incidentDirection, outgoingDirection);
     vec3 brdfValue = brdfSpecular(material, incidentDirection, outgoingDirection);
-    vec3 weight = safeDiv(brdfValue * incidentDirection.z, pdfValue);
+    vec3 weight = rDiv(brdfValue * incidentDirection.z, pdfValue);
     return DirectionSample(incidentDirection, weight);
 }
 
 // ---------------- rough plastic BRDF ---------------- //
 
 float computeFresnelReflectanceSchlick(float refractiveIndex, float cosTheta) {
-    float reflectance = power((1.0f - refractiveIndex) / (1.0f + refractiveIndex), 2u);
-    return mix(power(1.0f - cosTheta, 5u), 1.0f, reflectance);
+    float reflectance = rPow((1.0f - refractiveIndex) / (1.0f + refractiveIndex), 2u);
+    return mix(rPow(1.0f - cosTheta, 5u), 1.0f, reflectance);
 }
 
 vec3 brdfRoughPlastic(Material material, vec3 incidentDirection, vec3 outgoingDirection) {
@@ -1058,7 +1045,7 @@ vec3 brdfRoughPlastic(Material material, vec3 incidentDirection, vec3 outgoingDi
 float computeSpecularProbabilityRoughPlastic(Material material, vec3 outgoingDirection) {
     float specularReflectance = computeFresnelReflectanceSchlick(material.refractiveIndex, outgoingDirection.z);
     float diffuseReflectance = (1.0f - specularReflectance) * dot(material.diffuseReflectance, vec3(1.0f / 3.0f));
-    float specularProbability = safeDiv(specularReflectance, specularReflectance + diffuseReflectance);
+    float specularProbability = rDiv(specularReflectance, specularReflectance + diffuseReflectance);
     return specularProbability;
 }
 
@@ -1081,7 +1068,7 @@ DirectionSample sampleDirectionRoughPlastic(Material material, vec3 outgoingDire
                                  : sampleDirectionDiffuse(material, outgoingDirection, random2D).direction;
     float pdfValue = pdfDirectionRoughPlastic(material, incidentDirection, outgoingDirection);
     vec3 brdfValue = brdfRoughPlastic(material, incidentDirection, outgoingDirection);
-    vec3 weight = safeDiv(brdfValue * incidentDirection.z, pdfValue);
+    vec3 weight = rDiv(brdfValue * incidentDirection.z, pdfValue);
     return DirectionSample(incidentDirection, weight);
 }
 
@@ -1191,7 +1178,7 @@ vec3 pathTracingExact(Scene scene, Config config, Line ray, float pixelAngle, in
 
 // ---------------- approximate path tracing ---------------- //
 
-float computeAngularRadius(float solidAngle) { return safeACos(1.0f - solidAngle / (2.0f * pi)); }
+float computeAngularRadius(float solidAngle) { return rACos(1.0f - solidAngle / (2.0f * pi)); }
 
 vec3 computeRadianceGround(Scene scene) {
     vec3 lightDirection = normalize(-scene.directionalLight.direction);
@@ -1255,7 +1242,7 @@ vec3 computeOcclusionDiffuse(Scene scene, Config config, SceneIntersection scene
         float specularReflectance =
             material.type == 0u ? 0.0f : computeFresnelReflectanceSchlick(material.refractiveIndex, cosTheta);
 
-        float horizonAngle = safeASin(incidentDirection.z);
+        float horizonAngle = rASin(incidentDirection.z);
         float coneSolidAngle =
             config.coneTracer.solidAngleScale / (float(config.coneTracer.numDiffuseCones) * pdfValue);
         float coneAngularRadius = min(computeAngularRadius(coneSolidAngle), horizonAngle);
@@ -1304,7 +1291,7 @@ vec3 computeOcclusionSpecular(Scene scene, Config config, SceneIntersection scen
         float cosTheta = dot(outgoingDirection, microfacetNormal);
         float specularReflectance = computeFresnelReflectanceSchlick(material.refractiveIndex, cosTheta);
 
-        float horizonAngle = safeASin(incidentDirection.z);
+        float horizonAngle = rASin(incidentDirection.z);
         float coneSolidAngle =
             config.coneTracer.solidAngleScale / (float(config.coneTracer.numSpecularCones) * pdfValue);
         float coneAngularRadius = min(computeAngularRadius(coneSolidAngle), horizonAngle);
@@ -1383,7 +1370,7 @@ float getPixelAngle(Camera camera, vec2 fragCoord) {
     float pixelArea = abs(determinant(pixelToCamera));
     float pixelDistance = length(pixelPosition.xyz);
     float cosTheta = pixelPosition.z / pixelDistance;
-    float solidAngle = pixelArea * cosTheta / power(pixelDistance, 2u);
+    float solidAngle = pixelArea * cosTheta / rPow(pixelDistance, 2u);
     return sqrt(solidAngle);
 }
 
