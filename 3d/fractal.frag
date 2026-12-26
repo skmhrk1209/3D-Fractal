@@ -296,7 +296,7 @@ DualR drDiv(DualR dr1, DualR dr2) {
     return DualR(rDiv(dr1.r, dr2.r), rDiv(dr1.d * dr2.r - dr1.r * dr2.d, dr2.r * dr2.r));
 }
 
-DualR drSqrt(DualR dr) { return DualR(rSqrt(dr.r), dr.d * 0.5f / max(rSqrt(dr.r), epsilon)); }
+DualR drSqrt(DualR dr) { return DualR(rSqrt(dr.r), dr.d / 2.0f / max(rSqrt(dr.r), epsilon)); }
 
 DualR drCos(DualR dr) { return DualR(cos(dr.r), dr.d * -sin(dr.r)); }
 DualR drSin(DualR dr) { return DualR(sin(dr.r), dr.d * cos(dr.r)); }
@@ -905,8 +905,8 @@ vec2 samplePointUniformDisk(vec2 random2D) {
     bool steep = abs(x) < abs(y);
     float radius = steep ? y : x;
     float ratio = steep ? rDiv(x, y) : rDiv(y, x);
-    float angle = 0.25f * pi * ratio;
-    angle = steep ? 0.5f * pi - angle : angle;
+    float angle = pi / 4.0f * ratio;
+    angle = steep ? pi / 2.0f - angle : angle;
     vec2 point = radius * vec2(cos(angle), sin(angle));
     return point;
 }
@@ -928,7 +928,7 @@ vec3 sampleMicrofacetNormalGGX(vec3 outgoingDirection, float alpha, vec2 random2
     mat3 hemisphereBasis = mat3(tangent, bitangent, hemisphereDirection);
     vec2 point = samplePointUniformDisk(random2D);
     float halfChord = rSqrt(1.0f - rPow(point.x, 2u));
-    float scale = 0.5f * (1.0f + hemisphereDirection.z);
+    float scale = (1.0f + hemisphereDirection.z) / 2.0f;
     float x = point.x;
     float y = mix(halfChord, point.y, scale);
     float z = rSqrt(1.0f - rPow(x, 2u) - rPow(y, 2u));
@@ -1335,7 +1335,7 @@ vec3 pathTracingApprox(Scene scene, Config config, Line ray, sampler2D reflectan
     float cosTheta = dot(sceneIntersection.normal, scene.groundObject.plane.normal);
     vec3 environmentRadiance = scene.environmentLight.radiance;
     vec3 groundRadiance = computeRadianceGround(scene);
-    vec3 diffuseRadiance = mix(groundRadiance, environmentRadiance, cosTheta * 0.5f + 0.5f);
+    vec3 diffuseRadiance = mix(groundRadiance, environmentRadiance, 0.5f * cosTheta + 0.5f);
     vec3 diffuseAlbedo = computeAlbedoDiffuse(material, outgoingDirection, reflectanceTable);
     vec3 diffuseVisibility = computeOcclusionDiffuse(scene, config, sceneIntersection, surfaceBasis, outgoingDirection,
                                                      convergenceTolerance, numIterations);
