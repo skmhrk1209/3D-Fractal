@@ -191,7 +191,7 @@ layout(location = 1) out vec4 oFragColor;
 // ---------------- real ---------------- //
 
 const float pi = radians(180.0f);
-const float epsilon = 1.0f / float(1 << 24);
+const float epsilon = exp2(-63.0f);
 
 float rPow(float r, uint n) {
     float p = 1.0f;
