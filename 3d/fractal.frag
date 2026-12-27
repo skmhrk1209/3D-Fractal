@@ -105,7 +105,7 @@ struct Scene {
 struct SceneIntersection {
     vec3 position;
     vec3 normal;
-    uint objectIndex; // 0: nothing, 1: ground object, 2: fractal object
+    int objectIndex; // -1: nothing, 0: ground object, 1: fractal object
 };
 
 // ---------------- path tracer ---------------- //
@@ -752,10 +752,10 @@ SceneIntersection intersectScene(Scene scene, Line ray, float convergenceToleran
                                                         convergenceTolerance, convergenceSpread, maxNumIterations);
     if (fractalIntersection.intersected) {
         vec3 fractalNormal = computeNormalFractal(scene.fractalObject.fractal, fractalIntersection.position);
-        return SceneIntersection(fractalIntersection.position, fractalNormal, 2u);
+        return SceneIntersection(fractalIntersection.position, fractalNormal, 1);
     }
     Intersection groundIntersection = intersectPlane(scene.groundObject.plane, ray);
-    uint objectIndex = groundIntersection.intersected ? 1u : 0u;
+    int objectIndex = groundIntersection.intersected ? 0 : -1;
     return SceneIntersection(groundIntersection.position, scene.groundObject.plane.normal, objectIndex);
 }
 
@@ -1215,9 +1215,9 @@ DirectionSample sampleDirection(Material material, vec3 outgoingDirection, float
 
 Material getMaterial(Scene scene, SceneIntersection sceneIntersection) {
     switch (sceneIntersection.objectIndex) {
-    case 1u:
+    case 0:
         return scene.groundObject.material;
-    case 2u:
+    case 1:
         return scene.fractalObject.material;
     }
 }
@@ -1252,7 +1252,7 @@ vec3 pathTracingExact(Scene scene, Config config, Line ray, float pixelAngle, in
         SceneIntersection sceneIntersection =
             intersectScene(scene, ray, convergenceTolerance, convergenceSpread, numIterations);
 
-        if (sceneIntersection.objectIndex == 0u) {
+        if (sceneIntersection.objectIndex < 0) {
             radiance += throughput * scene.environmentLight.radiance;
             return radiance;
         }
@@ -1442,7 +1442,7 @@ vec3 pathTracingApprox(Scene scene, Config config, Line ray, sampler2D reflectan
     SceneIntersection sceneIntersection =
         intersectScene(scene, ray, convergenceTolerance, convergenceSpread, numIterations);
 
-    if (sceneIntersection.objectIndex == 0u)
+    if (sceneIntersection.objectIndex < 0)
         return scene.environmentLight.radiance;
 
     float rayDistance = length(sceneIntersection.position - ray.position);
