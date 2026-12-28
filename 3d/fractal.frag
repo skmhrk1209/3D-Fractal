@@ -378,7 +378,7 @@ DualReal cDot(DualComplex dc1, DualComplex dc2) {
     return DualReal(dot(dc1.r, dc2.r), dot(dc1.d, dc2.r) + dot(dc1.r, dc2.d));
 }
 
-DualReal cLength(DualComplex dc) { return DualReal(length(dc.r), rDiv(dot(dc.r, dc.d), length(dc.r))); }
+DualReal cLength(DualComplex dc) { return rSqrt(cDot(dc, dc)); }
 
 DualComplex cMul(DualComplex dc1, DualComplex dc2) {
     return DualComplex(cMul(dc1.r, dc2.r), cAdd(cMul(dc1.d, dc2.r), cMul(dc1.r, dc2.d)));
@@ -423,7 +423,7 @@ DualReal tDot(DualTrinion dt1, DualTrinion dt2) {
     return DualReal(dot(dt1.r, dt2.r), dot(dt1.d, dt2.r) + dot(dt1.r, dt2.d));
 }
 
-DualReal tLength(DualTrinion dt) { return DualReal(length(dt.r), rDiv(dot(dt.r, dt.d), length(dt.r))); }
+DualReal tLength(DualTrinion dt) { return rSqrt(tDot(dt, dt)); }
 
 DualTrinion tMul(DualTrinion dt1, DualTrinion dt2) {
     DualReal dx1 = DualReal(dt1.r.x, dt1.d.x);
@@ -498,7 +498,7 @@ DualReal qDot(DualQuaternion dq1, DualQuaternion dq2) {
     return DualReal(dot(dq1.r, dq2.r), dot(dq1.d, dq2.r) + dot(dq1.r, dq2.d));
 }
 
-DualReal qLength(DualQuaternion dq) { return DualReal(length(dq.r), rDiv(dot(dq.r, dq.d), length(dq.r))); }
+DualReal qLength(DualQuaternion dq) { return rSqrt(qDot(dq, dq)); }
 
 DualQuaternion qMul(DualQuaternion dq1, DualQuaternion dq2) {
     return DualQuaternion(qMul(dq1.r, dq2.r), qAdd(qMul(dq1.d, dq2.r), qMul(dq1.r, dq2.d)));
