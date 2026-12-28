@@ -225,15 +225,7 @@ vec4 rNormalize(vec4 r) { return rDiv(r, length(r)); }
 
 // ---------------- complex ---------------- //
 
-vec2 cAdd(vec2 c1, vec2 c2) { return c1 + c2; }
-
-vec2 cSub(vec2 c1, vec2 c2) { return c1 - c2; }
-
-float cDot(vec2 c1, vec2 c2) { return dot(c1, c2); }
-float cLength(vec2 c) { return length(c); }
-
 vec2 cMul(vec2 c1, vec2 c2) { return vec2(c1.x * c2.x - c1.y * c2.y, c1.y * c2.x + c1.x * c2.y); }
-vec2 cMul(vec2 c, float r) { return c * r; }
 
 vec2 cPow(vec2 c, uint n) {
     vec2 p = vec2(1.0f, 0.0f);
@@ -243,36 +235,25 @@ vec2 cPow(vec2 c, uint n) {
     return p;
 }
 
-vec2 cDiv(vec2 c, float r) { return rDiv(c, r); }
-
 vec2 cConj(vec2 c) { return vec2(c.x, -c.y); }
-vec2 cInv(vec2 c) { return cDiv(cConj(c), cDot(c, c)); }
+vec2 cInv(vec2 c) { return rDiv(cConj(c), dot(c, c)); }
 
 vec2 cDiv(vec2 c1, vec2 c2) { return cMul(c1, cInv(c2)); }
 
 vec2 cSqrt(vec2 c) {
-    float a = rSqrt((cLength(c) + abs(c.x)) / 2.0f);
+    float a = rSqrt((length(c) + abs(c.x)) / 2.0f);
     float b = rDiv(c.y, a * 2.0f);
     return c.x >= 0.0f ? vec2(a, b) : c.y >= 0.0f ? vec2(b, a) : vec2(-b, -a);
 }
 
-vec2 cNormalize(vec2 c) { return rNormalize(c); }
-
 // ---------------- trinion ---------------- //
 
-vec3 tAdd(vec3 t1, vec3 t2) { return t1 + t2; }
-
-vec3 tSub(vec3 t1, vec3 t2) { return t1 - t2; }
-
-float tDot(vec3 t1, vec3 t2) { return dot(t1, t2); }
-float tLength(vec3 t) { return length(t); }
-
 vec3 tMul(vec3 t1, vec3 t2) {
-    float r1 = tLength(t1);
-    float r2 = tLength(t2);
+    float r1 = length(t1);
+    float r2 = length(t2);
 
-    float a1 = rATan(t1.z, cLength(t1.xy));
-    float a2 = rATan(t2.z, cLength(t2.xy));
+    float a1 = rATan(t1.z, length(t1.xy));
+    float a2 = rATan(t2.z, length(t2.xy));
 
     float b1 = rATan(t1.y, t1.x);
     float b2 = rATan(t2.y, t2.x);
@@ -288,11 +269,9 @@ vec3 tMul(vec3 t1, vec3 t2) {
     return vec3(x, y, z);
 }
 
-vec3 tMul(vec3 t, float r) { return t * r; }
-
 vec3 tPow(vec3 t, uint n) {
-    float r = tLength(t);
-    float a = rATan(t.z, cLength(t.xy));
+    float r = length(t);
+    float a = rATan(t.z, length(t.xy));
     float b = rATan(t.y, t.x);
 
     r = rPow(r, float(n));
@@ -306,23 +285,11 @@ vec3 tPow(vec3 t, uint n) {
     return vec3(x, y, z);
 }
 
-vec3 tDiv(vec3 t, float r) { return rDiv(t, r); }
-
-vec3 tNormalize(vec3 t) { return rNormalize(t); }
-
 // ---------------- quaternion ---------------- //
-
-vec4 qAdd(vec4 q1, vec4 q2) { return q1 + q2; }
-
-vec4 qSub(vec4 q1, vec4 q2) { return q1 - q2; }
-
-float qDot(vec4 q1, vec4 q2) { return dot(q1, q2); }
-float qLength(vec4 q) { return length(q); }
 
 vec4 qMul(vec4 q1, vec4 q2) {
     return vec4(q1.x * q2.x - dot(q1.yzw, q2.yzw), q1.yzw * q2.x + q2.yzw * q1.x + cross(q1.yzw, q2.yzw));
 }
-vec4 qMul(vec4 q, float r) { return q * r; }
 
 vec4 qPow(vec4 q, uint n) {
     vec4 p = vec4(1.0f, vec3(0.0f));
@@ -332,10 +299,8 @@ vec4 qPow(vec4 q, uint n) {
     return p;
 }
 
-vec4 qDiv(vec4 q, float r) { return rDiv(q, r); }
-
 vec4 qConj(vec4 q) { return vec4(q.x, -q.yzw); }
-vec4 qInv(vec4 q) { return qDiv(qConj(q), qDot(q, q)); }
+vec4 qInv(vec4 q) { return rDiv(qConj(q), dot(q, q)); }
 
 vec4 qDiv(vec4 q1, vec4 q2) { return qMul(q1, qInv(q2)); }
 
@@ -345,8 +310,6 @@ vec4 qSqrt(vec4 q) {
     vec3 v = r == 0.0f ? vec3(1.0f, 0.0f, 0.0f) : q.yzw / r;
     return vec4(s.x, v * s.y);
 }
-
-vec4 qNormalize(vec4 q) { return rNormalize(q); }
 
 // ---------------- dual real ---------------- //
 
@@ -393,21 +356,19 @@ struct DualComplex {
     vec2 d;
 };
 
-DualComplex cAdd(DualComplex dc1, DualComplex dc2) { return DualComplex(cAdd(dc1.r, dc2.r), cAdd(dc1.d, dc2.d)); }
+DualComplex cAdd(DualComplex dc1, DualComplex dc2) { return DualComplex(dc1.r + dc2.r, dc1.d + dc2.d); }
 
-DualComplex cSub(DualComplex dc1, DualComplex dc2) { return DualComplex(cSub(dc1.r, dc2.r), cSub(dc1.d, dc2.d)); }
+DualComplex cSub(DualComplex dc1, DualComplex dc2) { return DualComplex(dc1.r - dc2.r, dc1.d - dc2.d); }
 
 DualReal cDot(DualComplex dc1, DualComplex dc2) {
-    return DualReal(cDot(dc1.r, dc2.r), cDot(dc1.d, dc2.r) + cDot(dc1.r, dc2.d));
+    return DualReal(dot(dc1.r, dc2.r), dot(dc1.d, dc2.r) + dot(dc1.r, dc2.d));
 }
 DualReal cLength(DualComplex dc) { return rSqrt(cDot(dc, dc)); }
 
 DualComplex cMul(DualComplex dc1, DualComplex dc2) {
-    return DualComplex(cMul(dc1.r, dc2.r), cAdd(cMul(dc1.d, dc2.r), cMul(dc1.r, dc2.d)));
+    return DualComplex(cMul(dc1.r, dc2.r), cMul(dc1.d, dc2.r) + cMul(dc1.r, dc2.d));
 }
-DualComplex cMul(DualComplex dc, DualReal dr) {
-    return DualComplex(cMul(dc.r, dr.r), cAdd(cMul(dc.d, dr.r), cMul(dc.r, dr.d)));
-}
+DualComplex cMul(DualComplex dc, DualReal dr) { return DualComplex(dc.r * dr.r, dc.d * dr.r + dc.r * dr.d); }
 
 DualComplex cPow(DualComplex dc, uint n) {
     DualComplex dp = DualComplex(vec2(1.0f, 0.0f), vec2(0.0f, 0.0f));
@@ -418,7 +379,7 @@ DualComplex cPow(DualComplex dc, uint n) {
 }
 
 DualComplex cDiv(DualComplex dc, DualReal dr) {
-    return DualComplex(cDiv(dc.r, dr.r), cDiv(cSub(cMul(dc.d, dr.r), cMul(dc.r, dr.d)), dr.r * dr.r));
+    return DualComplex(rDiv(dc.r, dr.r), rDiv(dc.d * dr.r - dc.r * dr.d, dr.r * dr.r));
 }
 
 DualComplex cConj(DualComplex dc) { return DualComplex(cConj(dc.r), cConj(dc.d)); }
@@ -428,13 +389,10 @@ DualComplex cDiv(DualComplex dc1, DualComplex dc2) { return cMul(dc1, cInv(dc2))
 
 DualComplex cSqrt(DualComplex dc) {
     vec2 s = cSqrt(dc.r);
-    return DualComplex(s, cDiv(dc.d, cMul(s, 2.0f)));
+    return DualComplex(s, cDiv(dc.d, s * 2.0f));
 }
 
-DualComplex cNormalize(DualComplex dc) {
-    DualReal dr = cLength(dc);
-    return DualComplex(cNormalize(dc.r), cDiv(cSub(cMul(dc.d, dr.r), cMul(dc.r, dr.d)), dr.r * dr.r));
-}
+DualComplex cNormalize(DualComplex dc) { return cDiv(dc, cLength(dc)); }
 
 // ---------------- dual trinion ---------------- //
 
@@ -443,12 +401,12 @@ struct DualTrinion {
     vec3 d;
 };
 
-DualTrinion tAdd(DualTrinion dt1, DualTrinion dt2) { return DualTrinion(tAdd(dt1.r, dt2.r), tAdd(dt1.d, dt2.d)); }
+DualTrinion tAdd(DualTrinion dt1, DualTrinion dt2) { return DualTrinion(dt1.r + dt2.r, dt1.d + dt2.d); }
 
-DualTrinion tSub(DualTrinion dt1, DualTrinion dt2) { return DualTrinion(tSub(dt1.r, dt2.r), tSub(dt1.d, dt2.d)); }
+DualTrinion tSub(DualTrinion dt1, DualTrinion dt2) { return DualTrinion(dt1.r - dt2.r, dt1.d - dt2.d); }
 
 DualReal tDot(DualTrinion dt1, DualTrinion dt2) {
-    return DualReal(tDot(dt1.r, dt2.r), tDot(dt1.d, dt2.r) + tDot(dt1.r, dt2.d));
+    return DualReal(dot(dt1.r, dt2.r), dot(dt1.d, dt2.r) + dot(dt1.r, dt2.d));
 }
 DualReal tLength(DualTrinion dt) { return rSqrt(tDot(dt, dt)); }
 
@@ -481,9 +439,7 @@ DualTrinion tMul(DualTrinion dt1, DualTrinion dt2) {
     return DualTrinion(vec3(dx.r, dy.r, dz.r), vec3(dx.d, dy.d, dz.d));
 }
 
-DualTrinion tMul(DualTrinion dt, DualReal dr) {
-    return DualTrinion(tMul(dt.r, dr.r), tAdd(tMul(dt.d, dr.r), tMul(dt.r, dr.d)));
-}
+DualTrinion tMul(DualTrinion dt, DualReal dr) { return DualTrinion(dt.r * dr.r, dt.d * dr.r + dt.r * dr.d); }
 
 DualTrinion tPow(DualTrinion dt, uint n) {
     DualReal dx = DualReal(dt.r.x, dt.d.x);
@@ -506,13 +462,10 @@ DualTrinion tPow(DualTrinion dt, uint n) {
 }
 
 DualTrinion tDiv(DualTrinion dt, DualReal dr) {
-    return DualTrinion(tDiv(dt.r, dr.r), tDiv(tSub(tMul(dt.d, dr.r), tMul(dt.r, dr.d)), dr.r * dr.r));
+    return DualTrinion(rDiv(dt.r, dr.r), rDiv(dt.d * dr.r - dt.r * dr.d, dr.r * dr.r));
 }
 
-DualTrinion tNormalize(DualTrinion dt) {
-    DualReal dr = tLength(dt);
-    return DualTrinion(tNormalize(dt.r), tDiv(tSub(tMul(dt.d, dr.r), tMul(dt.r, dr.d)), dr.r * dr.r));
-}
+DualTrinion tNormalize(DualTrinion dt) { return tDiv(dt, tLength(dt)); }
 
 // ---------------- dual quaternion ---------------- //
 
@@ -521,25 +474,19 @@ struct DualQuaternion {
     vec4 d;
 };
 
-DualQuaternion qAdd(DualQuaternion dq1, DualQuaternion dq2) {
-    return DualQuaternion(qAdd(dq1.r, dq2.r), qAdd(dq1.d, dq2.d));
-}
+DualQuaternion qAdd(DualQuaternion dq1, DualQuaternion dq2) { return DualQuaternion(dq1.r + dq2.r, dq1.d + dq2.d); }
 
-DualQuaternion qSub(DualQuaternion dq1, DualQuaternion dq2) {
-    return DualQuaternion(qSub(dq1.r, dq2.r), qSub(dq1.d, dq2.d));
-}
+DualQuaternion qSub(DualQuaternion dq1, DualQuaternion dq2) { return DualQuaternion(dq1.r - dq2.r, dq1.d - dq2.d); }
 
 DualReal qDot(DualQuaternion dq1, DualQuaternion dq2) {
-    return DualReal(qDot(dq1.r, dq2.r), qDot(dq1.d, dq2.r) + qDot(dq1.r, dq2.d));
+    return DualReal(dot(dq1.r, dq2.r), dot(dq1.d, dq2.r) + dot(dq1.r, dq2.d));
 }
 DualReal qLength(DualQuaternion dq) { return rSqrt(qDot(dq, dq)); }
 
 DualQuaternion qMul(DualQuaternion dq1, DualQuaternion dq2) {
-    return DualQuaternion(qMul(dq1.r, dq2.r), qAdd(qMul(dq1.d, dq2.r), qMul(dq1.r, dq2.d)));
+    return DualQuaternion(qMul(dq1.r, dq2.r), qMul(dq1.d, dq2.r) + qMul(dq1.r, dq2.d));
 }
-DualQuaternion qMul(DualQuaternion dq, DualReal dr) {
-    return DualQuaternion(qMul(dq.r, dr.r), qAdd(qMul(dq.d, dr.r), qMul(dq.r, dr.d)));
-}
+DualQuaternion qMul(DualQuaternion dq, DualReal dr) { return DualQuaternion(dq.r * dr.r, dq.d * dr.r + dq.r * dr.d); }
 
 DualQuaternion qPow(DualQuaternion dq, uint n) {
     DualQuaternion dp = DualQuaternion(vec4(1.0f, vec3(0.0f)), vec4(0.0f, vec3(0.0f)));
@@ -550,7 +497,7 @@ DualQuaternion qPow(DualQuaternion dq, uint n) {
 }
 
 DualQuaternion qDiv(DualQuaternion dq, DualReal dr) {
-    return DualQuaternion(qDiv(dq.r, dr.r), qDiv(qSub(qMul(dq.d, dr.r), qMul(dq.r, dr.d)), dr.r * dr.r));
+    return DualQuaternion(rDiv(dq.r, dr.r), rDiv(dq.d * dr.r - dq.r * dr.d, dr.r * dr.r));
 }
 
 DualQuaternion qConj(DualQuaternion dq) { return DualQuaternion(qConj(dq.r), qConj(dq.d)); }
@@ -560,13 +507,10 @@ DualQuaternion qDiv(DualQuaternion dq1, DualQuaternion dq2) { return qMul(dq1, q
 
 DualQuaternion qSqrt(DualQuaternion dq) {
     vec4 s = qSqrt(dq.r);
-    return DualQuaternion(s, qDiv(qAdd(dq.d, qMul(qMul(qInv(s), dq.d), qConj(s))), qMul(qAdd(s, qConj(s)), 2.0f)));
+    return DualQuaternion(s, qDiv(dq.d + qMul(qMul(qInv(s), dq.d), qConj(s)), (s + qConj(s)) * 2.0f));
 }
 
-DualQuaternion qNormalize(DualQuaternion dq) {
-    DualReal dr = qLength(dq);
-    return DualQuaternion(qNormalize(dq.r), qDiv(qSub(qMul(dq.d, dr.r), qMul(dq.r, dr.d)), dr.r * dr.r));
-}
+DualQuaternion qNormalize(DualQuaternion dq) { return qDiv(dq, qLength(dq)); }
 
 // ---------------- fractals ---------------- //
 
@@ -578,15 +522,15 @@ float sdfJulia(Fractal fractal, vec4 w, vec4 c) {
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
         vec4 wp = qPow(w, fractal.power - 1u);
 
-        w = qAdd(qMul(wp, w), c);
-        dw = qAdd(qMul(qMul(wp, dw), float(fractal.power)), dc);
+        w = qMul(wp, w) + c;
+        dw = qMul(wp, dw) * float(fractal.power) + dc;
 
-        if (qLength(w) > fractal.escapeCriterion)
+        if (length(w) > fractal.escapeCriterion)
             break;
     }
 
-    float r = qLength(w);
-    return rDiv(r == 0.0f ? r : r * log(r), qLength(dw) * 2.0f);
+    float r = length(w);
+    return rDiv(r == 0.0f ? r : r * log(r), length(dw) * 2.0f);
 }
 
 // Reference: Yumei Dang et al., "Hypercomplex Iterations, Distance Estimation and Higher Dimensional Fractals", 2002
@@ -597,15 +541,15 @@ float sdfMandelbrot(Fractal fractal, vec4 w, vec4 c) {
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
         vec4 wp = qPow(w, fractal.power - 1u);
 
-        w = qAdd(qMul(wp, w), c);
-        dw = qAdd(qMul(qMul(wp, dw), float(fractal.power)), dc);
+        w = qMul(wp, w) + c;
+        dw = qMul(wp, dw) * float(fractal.power) + dc;
 
-        if (qLength(w) > fractal.escapeCriterion)
+        if (length(w) > fractal.escapeCriterion)
             break;
     }
 
-    float r = qLength(w);
-    return rDiv(r == 0.0f ? r : r * log(r), qLength(dw) * 2.0f);
+    float r = length(w);
+    return rDiv(r == 0.0f ? r : r * log(r), length(dw) * 2.0f);
 }
 
 #if MANDELBULB_SDF_TYPE == 0
@@ -617,15 +561,15 @@ float sdfMandelbulb(Fractal fractal, vec3 w, vec3 c) {
         vec3 wp = tPow(w, fractal.power - 1u);
 
         // NOTE: The product of trinions does not make the power.
-        w = tAdd(tPow(w, fractal.power), c);
-        dw = tAdd(tMul(tMul(wp, dw), float(fractal.power)), dc);
+        w = tPow(w, fractal.power) + c;
+        dw = tMul(wp, dw) * float(fractal.power) + dc;
 
-        if (tLength(w) > fractal.escapeCriterion)
+        if (length(w) > fractal.escapeCriterion)
             break;
     }
 
-    float r = tLength(w);
-    return rDiv(r == 0.0f ? r : r * log(r), tLength(dw) * 2.0f);
+    float r = length(w);
+    return rDiv(r == 0.0f ? r : r * log(r), length(dw) * 2.0f);
 }
 #elif MANDELBULB_SDF_TYPE == 1
 float sdfMandelbulb(Fractal fractal, vec3 w, vec3 c) {
@@ -633,16 +577,16 @@ float sdfMandelbulb(Fractal fractal, vec3 w, vec3 c) {
     float dc = 1.0f;
 
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        float wp = rPow(tLength(w), float(fractal.power - 1u));
+        float wp = rPow(length(w), float(fractal.power - 1u));
 
-        w = tAdd(tPow(w, fractal.power), c);
+        w = tPow(w, fractal.power) + c;
         dw = wp * dw * float(fractal.power) + dc;
 
-        if (tLength(w) > fractal.escapeCriterion)
+        if (length(w) > fractal.escapeCriterion)
             break;
     }
 
-    float r = tLength(w);
+    float r = length(w);
     return rDiv(r == 0.0f ? r : r * log(r), dw * 2.0f);
 }
 #endif
@@ -675,7 +619,7 @@ vec3 computeNormalJulia(Fractal fractal, vec4 w, vec4 c) {
         dwz = qAdd(qPow(dwz, fractal.power), dcz);
         dww = qAdd(qPow(dww, fractal.power), dcw);
 
-        if (qLength(dwx.r) > fractal.escapeCriterion)
+        if (length(dwx.r) > fractal.escapeCriterion)
             break;
     }
 
@@ -700,7 +644,7 @@ vec3 computeNormalMandelbrot(Fractal fractal, vec4 w, vec4 c) {
         dwz = qAdd(qPow(dwz, fractal.power), dcz);
         dww = qAdd(qPow(dww, fractal.power), dcw);
 
-        if (qLength(dwx.r) > fractal.escapeCriterion)
+        if (length(dwx.r) > fractal.escapeCriterion)
             break;
     }
 
@@ -722,7 +666,7 @@ vec3 computeNormalMandelbulb(Fractal fractal, vec3 w, vec3 c) {
         dwy = tAdd(tPow(dwy, fractal.power), dcy);
         dwz = tAdd(tPow(dwz, fractal.power), dcz);
 
-        if (tLength(dwx.r) > fractal.escapeCriterion)
+        if (length(dwx.r) > fractal.escapeCriterion)
             break;
     }
 
