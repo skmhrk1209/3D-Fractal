@@ -1460,7 +1460,7 @@ vec3 pathTracingApprox(Scene scene, Config config, Line ray, sampler2D reflectan
     float cosTheta = dot(sceneIntersection.normal, scene.groundObject.plane.normal);
     vec3 environmentRadiance = scene.environmentLight.radiance;
     vec3 groundRadiance = computeRadianceGround(scene);
-    vec3 diffuseRadiance = mix(groundRadiance, environmentRadiance, 0.5f * cosTheta + 0.5f);
+    vec3 diffuseRadiance = mix(groundRadiance, environmentRadiance, (1.0f + cosTheta) / 2.0f);
     vec3 diffuseAlbedo = computeAlbedoDiffuse(material, outgoingDirection, reflectanceTable);
     vec3 diffuseVisibility = computeOcclusionDiffuse(scene, config, sceneIntersection, surfaceBasis, outgoingDirection,
                                                      convergenceTolerance, numIterations);
