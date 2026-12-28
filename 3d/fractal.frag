@@ -194,6 +194,7 @@ const float pi = radians(180.0f);
 const float epsilon = exp2(-63.0f);
 
 // 0⁰ = 1
+// NOTE: Use the uint version only if r can be negative.
 float rPow(float r, float n) { return n == 0.0f ? 1.0f : pow(r, n); }
 float rPow(float r, uint n) {
     float p = 1.0f;
@@ -204,6 +205,7 @@ float rPow(float r, uint n) {
 }
 
 // 0 / 0 = 0
+// NOTE: Use / unless 0 / 0 is possible.
 float rDiv(float r1, float r2) { return r1 == 0.0f ? r1 : r1 / r2; }
 vec2 rDiv(vec2 r1, float r2) { return mix(r1 / r2, r1, equal(r1, vec2(0.0f))); }
 vec3 rDiv(vec3 r1, float r2) { return mix(r1 / r2, r1, equal(r1, vec3(0.0f))); }
