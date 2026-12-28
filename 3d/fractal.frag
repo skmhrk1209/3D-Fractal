@@ -679,9 +679,9 @@ vec3 computeNormalMandelbulb(Fractal fractal, vec3 w, vec3 c) {
 vec3 computeNormalFractal(Fractal fractal, vec3 position) {
     vec4 criticalPoint = vec4(0.0f);
 #if FRACTAL_TYPE == 0
-    return computeNormalJulia(fractal, vec4(position, 0.0f), fractal.constant).xyz;
+    return computeNormalJulia(fractal, vec4(position, 0.0f), fractal.constant);
 #elif FRACTAL_TYPE == 1
-    return computeNormalMandelbrot(fractal, criticalPoint, vec4(position, 0.0f)).xyz;
+    return computeNormalMandelbrot(fractal, criticalPoint, vec4(position, 0.0f));
 #else
     return computeNormalMandelbulb(fractal, criticalPoint.xyz, position);
 #endif
