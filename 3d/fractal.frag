@@ -252,7 +252,7 @@ vec2 cDiv(vec2 c1, vec2 c2) { return cMul(c1, cInv(c2)); }
 
 vec2 cSqrt(vec2 c) {
     float a = rSqrt((cLength(c) + abs(c.x)) / 2.0f);
-    float b = rDiv(c.y, 2.0f * a);
+    float b = rDiv(c.y, a * 2.0f);
     return c.x >= 0.0f ? vec2(a, b) : c.y >= 0.0f ? vec2(b, a) : vec2(-b, -a);
 }
 
@@ -320,7 +320,7 @@ float qDot(vec4 q1, vec4 q2) { return dot(q1, q2); }
 float qLength(vec4 q) { return length(q); }
 
 vec4 qMul(vec4 q1, vec4 q2) {
-    return vec4(q1.x * q2.x - dot(q1.yzw, q2.yzw), q2.x * q1.yzw + q1.x * q2.yzw + cross(q1.yzw, q2.yzw));
+    return vec4(q1.x * q2.x - dot(q1.yzw, q2.yzw), q1.yzw * q2.x + q2.yzw * q1.x + cross(q1.yzw, q2.yzw));
 }
 vec4 qMul(vec4 q, float r) { return q * r; }
 
@@ -343,7 +343,7 @@ vec4 qSqrt(vec4 q) {
     float r = length(q.yzw);
     vec2 s = cSqrt(vec2(q.x, r));
     vec3 v = r == 0.0f ? vec3(1.0f, 0.0f, 0.0f) : q.yzw / r;
-    return vec4(s.x, s.y * v);
+    return vec4(s.x, v * s.y);
 }
 
 vec4 qNormalize(vec4 q) { return rNormalize(q); }
@@ -374,7 +374,7 @@ DualReal rDiv(DualReal dr1, DualReal dr2) {
     return DualReal(rDiv(dr1.r, dr2.r), rDiv(dr1.d * dr2.r - dr1.r * dr2.d, dr2.r * dr2.r));
 }
 
-DualReal rSqrt(DualReal dr) { return DualReal(rSqrt(dr.r), dr.d / 2.0f / max(rSqrt(dr.r), epsilon)); }
+DualReal rSqrt(DualReal dr) { return DualReal(rSqrt(dr.r), dr.d / max(rSqrt(dr.r), epsilon) / 2.0f); }
 
 DualReal rCos(DualReal dr) { return DualReal(cos(dr.r), dr.d * -sin(dr.r)); }
 DualReal rSin(DualReal dr) { return DualReal(sin(dr.r), dr.d * cos(dr.r)); }
@@ -586,7 +586,7 @@ float sdfJulia(Fractal fractal, vec4 w, vec4 c) {
     }
 
     float r = qLength(w);
-    return rDiv(r == 0.0f ? r : r * log(r), 2.0f * qLength(dw));
+    return rDiv(r == 0.0f ? r : r * log(r), qLength(dw) * 2.0f);
 }
 
 // Reference: Yumei Dang et al., "Hypercomplex Iterations, Distance Estimation and Higher Dimensional Fractals", 2002
@@ -605,7 +605,7 @@ float sdfMandelbrot(Fractal fractal, vec4 w, vec4 c) {
     }
 
     float r = qLength(w);
-    return rDiv(r == 0.0f ? r : r * log(r), 2.0f * qLength(dw));
+    return rDiv(r == 0.0f ? r : r * log(r), qLength(dw) * 2.0f);
 }
 
 #if MANDELBULB_SDF_TYPE == 0
@@ -625,7 +625,7 @@ float sdfMandelbulb(Fractal fractal, vec3 w, vec3 c) {
     }
 
     float r = tLength(w);
-    return rDiv(r == 0.0f ? r : r * log(r), 2.0f * tLength(dw));
+    return rDiv(r == 0.0f ? r : r * log(r), tLength(dw) * 2.0f);
 }
 #elif MANDELBULB_SDF_TYPE == 1
 float sdfMandelbulb(Fractal fractal, vec3 w, vec3 c) {
@@ -643,7 +643,7 @@ float sdfMandelbulb(Fractal fractal, vec3 w, vec3 c) {
     }
 
     float r = tLength(w);
-    return rDiv(r == 0.0f ? r : r * log(r), 2.0f * dw);
+    return rDiv(r == 0.0f ? r : r * log(r), dw * 2.0f);
 }
 #endif
 
@@ -748,11 +748,11 @@ float sdfSphere(Sphere sphere, vec3 position) { return length(position - sphere.
 Intersection intersectSphere(Sphere sphere, Line line) {
     vec3 difference = line.position - sphere.position;
     float a = dot(line.direction, line.direction);
-    float b = 2.0f * dot(difference, line.direction);
+    float b = dot(difference, line.direction) * 2.0f;
     float c = dot(difference, difference) - rPow(sphere.radius, 2.0f);
-    float d = rPow(b, 2u) - 4.0f * a * c;
-    float t = (-b - rSqrt(d)) / (2.0f * a);
-    vec3 position = line.position + t * line.direction;
+    float d = rPow(b, 2u) - a * c * 4.0f;
+    float t = (-b - rSqrt(d)) / (a * 2.0f);
+    vec3 position = line.position + line.direction * t;
     bool intersected = d >= 0.0f;
     return Intersection(position, intersected);
 }
@@ -760,7 +760,7 @@ Intersection intersectSphere(Sphere sphere, Line line) {
 Intersection intersectPlane(Plane plane, Line line) {
     float a = dot(plane.normal, line.direction);
     float t = dot(plane.normal, plane.position - line.position) / a;
-    vec3 position = line.position + t * line.direction;
+    vec3 position = line.position + line.direction * t;
     bool intersected = a < 0.0f && t > 0.0f;
     return Intersection(position, intersected);
 }
@@ -788,7 +788,7 @@ Intersection intersectFractal(Fractal fractal, Sphere boundingSphere, Line ray, 
     for (; maxNumIterations > 0u; --maxNumIterations) {
         float sdfValue = sdfFractal(fractal, ray.position);
 
-        ray.position += sdfValue * ray.direction;
+        ray.position += ray.direction * sdfValue;
         rayDistance += sdfValue;
 
         if (abs(sdfValue) <= convergenceTolerance + convergenceSpread * rayDistance)
@@ -844,7 +844,7 @@ float computeOcclusionExact(Scene scene, SceneIntersection sceneIntersection, ve
         float coneRadius = rayDistance * sin(coneAngularRadius);
         visibility = min(visibility, sdfValue / coneRadius);
 
-        ray.position += sdfValue * ray.direction;
+        ray.position += ray.direction * sdfValue;
         rayDistance += sdfValue;
 
         if (sdfSphere(scene.boundingSphere, ray.position) > 0.0f)
@@ -1071,22 +1071,22 @@ vec2 sample2D(inout HammersleySampler sampler) {
 
 // Reference: G. E. P. Box and Mervin E. Muller, "A Note on the Generation of Random Normal Deviates", 1958
 vec2 samplePointStandardNormal(vec2 random2D) {
-    float radius = rSqrt(-2.0f * log(1.0f - random2D.x));
-    float angle = 2.0f * pi * random2D.y;
-    vec2 point = radius * vec2(cos(angle), sin(angle));
+    float radius = rSqrt(log(1.0f - random2D.x) * -2.0f);
+    float angle = random2D.y * pi * 2.0f;
+    vec2 point = vec2(cos(angle), sin(angle)) * radius;
     return point;
 }
 
 // Reference: Matt Pharr et al., "Physically Based Rendering: From Theory to Implementation", 2018
 vec2 samplePointUniformDisk(vec2 random2D) {
-    float x = 2.0f * random2D.x - 1.0f;
-    float y = 2.0f * random2D.y - 1.0f;
+    float x = random2D.x * 2.0f - 1.0f;
+    float y = random2D.y * 2.0f - 1.0f;
     bool steep = abs(x) < abs(y);
     float radius = steep ? y : x;
     float ratio = steep ? rDiv(x, y) : rDiv(y, x);
-    float angle = pi / 4.0f * ratio;
+    float angle = ratio * pi / 4.0f;
     angle = steep ? pi / 2.0f - angle : angle;
-    vec2 point = radius * vec2(cos(angle), sin(angle));
+    vec2 point = vec2(cos(angle), sin(angle)) * radius;
     return point;
 }
 
@@ -1099,7 +1099,7 @@ vec3 sampleDirectionCosineHemisphere(vec2 random2D) {
 
 // Reference: Eric Heitz, "Sampling the GGX Distribution of Visible Normals", 2018
 vec3 sampleMicrofacetNormalGGX(vec3 outgoingDirection, float alpha, vec2 random2D) {
-    vec3 hemisphereDirection = rNormalize(vec3(alpha * outgoingDirection.xy, outgoingDirection.z));
+    vec3 hemisphereDirection = rNormalize(vec3(outgoingDirection.xy * alpha, outgoingDirection.z));
     float sinTheta = length(hemisphereDirection.xy);
     vec3 tangent =
         sinTheta > 0.0f ? vec3(-hemisphereDirection.y, hemisphereDirection.x, 0.0f) / sinTheta : vec3(1.0f, 0.0f, 0.0f);
@@ -1112,7 +1112,7 @@ vec3 sampleMicrofacetNormalGGX(vec3 outgoingDirection, float alpha, vec2 random2
     float y = mix(halfChord, point.y, scale);
     float z = rSqrt(1.0f - rPow(x, 2u) - rPow(y, 2u));
     vec3 hemisphereNormal = convertToWorld(hemisphereBasis, vec3(x, y, z));
-    vec3 microfacetNormal = rNormalize(vec3(alpha * hemisphereNormal.xy, max(hemisphereNormal.z, 0.0f)));
+    vec3 microfacetNormal = rNormalize(vec3(hemisphereNormal.xy * alpha, max(hemisphereNormal.z, 0.0f)));
     return microfacetNormal;
 }
 
@@ -1147,7 +1147,7 @@ DirectionSample sampleDirectionDiffuse(Material material, vec3 outgoingDirection
 float ndfGGX(vec3 microfacetNormal, float alpha) {
     float cosTheta = microfacetNormal.z;
     float sinTheta = length(microfacetNormal.xy);
-    return 1.0f / (pi * rPow(rPow(sinTheta, 2u) / alpha + rPow(cosTheta, 2u) * alpha, 2.0f));
+    return 1.0f / (rPow(rPow(sinTheta, 2u) / alpha + rPow(cosTheta, 2u) * alpha, 2.0f) * pi);
 }
 
 // Reference: Eric Heitz, "Understanding the Masking-Shadowing Function in Microfacet-Based BRDFs", 2014
@@ -1173,7 +1173,7 @@ vec3 brdfSpecular(Material material, vec3 incidentDirection, vec3 outgoingDirect
     vec3 microfacetNormal = rNormalize(incidentDirection + outgoingDirection);
     float D = ndfGGX(microfacetNormal, alpha);
     float G = computeMaskingShadowingGGX(incidentDirection, outgoingDirection, alpha);
-    vec3 brdfValue = vec3(D * G / (4.0f * incidentDirection.z * outgoingDirection.z));
+    vec3 brdfValue = vec3(D * G / (incidentDirection.z * outgoingDirection.z * 4.0f));
     return brdfValue;
 }
 
@@ -1184,7 +1184,7 @@ float pdfDirectionSpecular(Material material, vec3 incidentDirection, vec3 outgo
     vec3 microfacetNormal = rNormalize(incidentDirection + outgoingDirection);
     float D = ndfGGX(microfacetNormal, alpha);
     float G = computeMaskingGGX(outgoingDirection, alpha);
-    float pdfValue = D * G / (4.0f * outgoingDirection.z);
+    float pdfValue = D * G / (outgoingDirection.z * 4.0f);
     return pdfValue;
 }
 
@@ -1221,7 +1221,7 @@ vec3 brdfRoughPlastic(Material material, vec3 incidentDirection, vec3 outgoingDi
 
 float computeSpecularProbabilityRoughPlastic(Material material, vec3 outgoingDirection) {
     float specularReflectance = computeFresnelReflectanceSchlick(material.refractiveIndex, outgoingDirection.z);
-    float diffuseReflectance = (1.0f - specularReflectance) * dot(material.diffuseReflectance, vec3(1.0f / 3.0f));
+    float diffuseReflectance = dot(material.diffuseReflectance, vec3(1.0f / 3.0f)) * (1.0f - specularReflectance);
     float specularProbability = rDiv(specularReflectance, specularReflectance + diffuseReflectance);
     return specularProbability;
 }
@@ -1287,7 +1287,7 @@ vec3 computeDirectRadiance(Scene scene, Config config, SceneIntersection sceneIn
     if (length(brdfValue) == 0.0f)
         return vec3(0.0f);
     float visibility = computeShadow(scene, config, sceneIntersection, convergenceTolerance, maxNumIterations);
-    vec3 radiance = visibility * scene.directionalLight.irradiance * brdfValue * incidentDirection.z;
+    vec3 radiance = scene.directionalLight.irradiance * brdfValue * incidentDirection.z * visibility;
     return radiance;
 }
 
@@ -1355,13 +1355,14 @@ vec3 pathTracingExact(Scene scene, Config config, Line ray, float pixelAngle, in
 
 // ---------------- approximate path tracing ---------------- //
 
-float computeAngularRadius(float solidAngle) { return rACos(1.0f - solidAngle / (2.0f * pi)); }
+float computeAngularRadius(float solidAngle) { return rACos(1.0f - solidAngle / (pi * 2.0f)); }
 
 vec3 computeRadianceGround(Scene scene) {
     vec3 lightDirection = rNormalize(-scene.directionalLight.direction);
     float cosTheta = max(dot(lightDirection, scene.groundObject.plane.normal), 0.0f);
     vec3 irradiance = scene.directionalLight.irradiance * cosTheta + scene.environmentLight.radiance * pi;
-    vec3 radiance = scene.groundObject.material.diffuseReflectance / pi * irradiance;
+    vec3 brdfValue = scene.groundObject.material.diffuseReflectance / pi;
+    vec3 radiance = irradiance * brdfValue;
     return radiance;
 }
 
@@ -1377,7 +1378,7 @@ vec3 computeAlbedoDiffuse(Material material, vec3 outgoingDirection, sampler2D r
         return material.diffuseReflectance;
     float specularReflectance = computeFresnelReflectanceSchlick(material.refractiveIndex, 1.0f);
     float integral = texture(reflectanceTable, vec2(outgoingDirection.z, material.specularRoughness)).z;
-    vec3 albedo = (1.0f - specularReflectance) * material.diffuseReflectance * integral;
+    vec3 albedo = material.diffuseReflectance * (1.0f - specularReflectance) * integral;
     return albedo;
 }
 
@@ -1426,13 +1427,13 @@ vec3 computeOcclusionDiffuse(Scene scene, Config config, SceneIntersection scene
 
         vec3 coneDirection = convertToWorld(surfaceBasis, incidentDirection);
         vec3 coneRadiance =
-            (1.0f - specularReflectance) * directionSample.weight * computeRadianceSurroundings(scene, coneDirection);
+            computeRadianceSurroundings(scene, coneDirection) * directionSample.weight * (1.0f - specularReflectance);
         float coneVisibility =
             computeOcclusion(config.coneTracer.occlusionTracingType, scene, config, sceneIntersection, coneDirection,
                              distanceOffset, coneAngularRadius, convergenceTolerance, maxNumIterations);
 
         radiance += coneRadiance;
-        unoccludedRadiance += coneVisibility * coneRadiance;
+        unoccludedRadiance += coneRadiance * coneVisibility;
     }
 
     vec3 visibility = mix(vec3(1.0f), unoccludedRadiance / radiance, greaterThan(radiance, vec3(0.0f)));
@@ -1475,13 +1476,13 @@ vec3 computeOcclusionSpecular(Scene scene, Config config, SceneIntersection scen
 
         vec3 coneDirection = convertToWorld(surfaceBasis, incidentDirection);
         vec3 coneRadiance =
-            specularReflectance * directionSample.weight * computeRadianceSurroundings(scene, coneDirection);
+            computeRadianceSurroundings(scene, coneDirection) * directionSample.weight * specularReflectance;
         float coneVisibility =
             computeOcclusion(config.coneTracer.occlusionTracingType, scene, config, sceneIntersection, coneDirection,
                              distanceOffset, coneAngularRadius, convergenceTolerance, maxNumIterations);
 
         radiance += coneRadiance;
-        unoccludedRadiance += coneVisibility * coneRadiance;
+        unoccludedRadiance += coneRadiance * coneVisibility;
     }
 
     vec3 visibility = mix(vec3(1.0f), unoccludedRadiance / radiance, greaterThan(radiance, vec3(0.0f)));
@@ -1555,7 +1556,7 @@ float getPixelAngle(Camera camera, vec2 fragCoord) {
 
 // Reference: IEC 61966-2-1
 vec3 encodeSRGB(vec3 color) {
-    return mix(12.92f * color, 1.055f * pow(color, vec3(1.0f / 2.4f)) - 0.055f,
+    return mix(color * 12.92f, pow(color, vec3(1.0f / 2.4f)) * 1.055f - 0.055f,
                greaterThanEqual(color, vec3(0.0031308f)));
 }
 

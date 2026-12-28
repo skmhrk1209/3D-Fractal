@@ -97,7 +97,11 @@ vec2 cAdd(vec2 c1, vec2 c2) { return c1 + c2; }
 
 vec2 cSub(vec2 c1, vec2 c2) { return c1 - c2; }
 
+float cDot(vec2 c1, vec2 c2) { return dot(c1, c2); }
+float cLength(vec2 c) { return length(c); }
+
 vec2 cMul(vec2 c1, vec2 c2) { return vec2(c1.x * c2.x - c1.y * c2.y, c1.y * c2.x + c1.x * c2.y); }
+vec2 cMul(vec2 c, float r) { return c * r; }
 
 vec2 cPow(vec2 c, uint n) {
     vec2 p = vec2(1.0f, 0.0f);
@@ -107,17 +111,20 @@ vec2 cPow(vec2 c, uint n) {
     return p;
 }
 
-vec2 cConj(vec2 c) { return vec2(c.x, -c.y); }
+vec2 cDiv(vec2 c, float r) { return rDiv(c, r); }
 
-vec2 cInv(vec2 c) { return rDiv(cConj(c), dot(c, c)); }
+vec2 cConj(vec2 c) { return vec2(c.x, -c.y); }
+vec2 cInv(vec2 c) { return cDiv(cConj(c), cDot(c, c)); }
 
 vec2 cDiv(vec2 c1, vec2 c2) { return cMul(c1, cInv(c2)); }
 
 vec2 cSqrt(vec2 c) {
-    float a = rSqrt((length(c) + abs(c.x)) / 2.0f);
-    float b = rDiv(c.y, 2.0f * a);
+    float a = rSqrt((cLength(c) + abs(c.x)) / 2.0f);
+    float b = rDiv(c.y, a * 2.0f);
     return c.x >= 0.0f ? vec2(a, b) : c.y >= 0.0f ? vec2(b, a) : vec2(-b, -a);
 }
+
+vec2 cNormalize(vec2 c) { return rNormalize(c); }
 
 // ---------------- fractals ---------------- //
 
@@ -130,18 +137,18 @@ float sdfJulia(Fractal fractal, vec2 w, vec2 c) {
         vec2 wp = cPow(w, fractal.power - 1u);
 
         w = cAdd(cMul(wp, w), c);
-        dw = cAdd(float(fractal.power) * cMul(wp, dw), dc);
+        dw = cAdd(cMul(cMul(wp, dw), float(fractal.power)), dc);
 
-        if (length(w) > fractal.escapeCriterion)
+        if (cLength(w) > fractal.escapeCriterion)
             break;
     }
 
-    float r = length(w);
+    float r = cLength(w);
 
     if (r <= fractal.escapeCriterion)
         return 0.0f;
 
-    return rDiv(r == 0.0f ? r : r * log(r), 2.0f * length(dw));
+    return rDiv(r == 0.0f ? r : r * log(r), cLength(dw) * 2.0f);
 }
 
 // Reference: Yumei Dang et al., "Hypercomplex Iterations, Distance Estimation and Higher Dimensional Fractals", 2002
@@ -153,18 +160,18 @@ float sdfMandelbrot(Fractal fractal, vec2 w, vec2 c) {
         vec2 wp = cPow(w, fractal.power - 1u);
 
         w = cAdd(cMul(wp, w), c);
-        dw = cAdd(float(fractal.power) * cMul(wp, dw), dc);
+        dw = cAdd(cMul(cMul(wp, dw), float(fractal.power)), dc);
 
-        if (length(w) > fractal.escapeCriterion)
+        if (cLength(w) > fractal.escapeCriterion)
             break;
     }
 
-    float r = length(w);
+    float r = cLength(w);
 
     if (r <= fractal.escapeCriterion)
         return 0.0f;
 
-    return rDiv(r == 0.0f ? r : r * log(r), 2.0f * length(dw));
+    return rDiv(r == 0.0f ? r : r * log(r), cLength(dw) * 2.0f);
 }
 
 float sdfFractal(Fractal fractal, vec2 position) {
@@ -196,7 +203,7 @@ vec3 getColor(Palette palette, float position) {
 
 vec3 renderScene(Scene scene, Camera camera, vec2 position) {
     float sdfValue = sdfFractal(scene.fractal, position);
-    float pixelSize = 2.0f * camera.extent.y / camera.resolution.y;
+    float pixelSize = camera.extent.y / camera.resolution.y * 2.0f;
     float weight = sdfValue > 0.0f ? log(sdfValue / pixelSize) / log(camera.extent.y / pixelSize) : 0.0f;
     return getColor(scene.palette, weight);
 }
