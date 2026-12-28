@@ -515,79 +515,79 @@ DualQ dqNormalize(DualQ dq) {
 // ---------------- fractals ---------------- //
 
 // Reference: Yumei Dang et al., "Hypercomplex Iterations, Distance Estimation and Higher Dimensional Fractals", 2002
-float sdfJulia(Fractal fractal, vec4 z, vec4 c) {
-    vec4 dz = vec4(1.0f, 0.0f, 0.0f, 0.0f);
+float sdfJulia(Fractal fractal, vec4 w, vec4 c) {
+    vec4 dw = vec4(1.0f, 0.0f, 0.0f, 0.0f);
     vec4 dc = vec4(0.0f, 0.0f, 0.0f, 0.0f);
 
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        vec4 zp = qPow(z, fractal.power - 1u);
+        vec4 wp = qPow(w, fractal.power - 1u);
 
-        z = qAdd(qMul(zp, z), c);
-        dz = qAdd(float(fractal.power) * qMul(zp, dz), dc);
+        w = qAdd(qMul(wp, w), c);
+        dw = qAdd(float(fractal.power) * qMul(wp, dw), dc);
 
-        if (length(z) > fractal.escapeCriterion)
+        if (length(w) > fractal.escapeCriterion)
             break;
     }
 
-    float r = length(z);
-    return rDiv(r == 0.0f ? r : r * log(r), 2.0f * length(dz));
+    float r = length(w);
+    return rDiv(r == 0.0f ? r : r * log(r), 2.0f * length(dw));
 }
 
 // Reference: Yumei Dang et al., "Hypercomplex Iterations, Distance Estimation and Higher Dimensional Fractals", 2002
-float sdfMandelbrot(Fractal fractal, vec4 z, vec4 c) {
-    vec4 dz = vec4(0.0f, 0.0f, 0.0f, 0.0f);
+float sdfMandelbrot(Fractal fractal, vec4 w, vec4 c) {
+    vec4 dw = vec4(0.0f, 0.0f, 0.0f, 0.0f);
     vec4 dc = vec4(1.0f, 0.0f, 0.0f, 0.0f);
 
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        vec4 zp = qPow(z, fractal.power - 1u);
+        vec4 wp = qPow(w, fractal.power - 1u);
 
-        z = qAdd(qMul(zp, z), c);
-        dz = qAdd(float(fractal.power) * qMul(zp, dz), dc);
+        w = qAdd(qMul(wp, w), c);
+        dw = qAdd(float(fractal.power) * qMul(wp, dw), dc);
 
-        if (length(z) > fractal.escapeCriterion)
+        if (length(w) > fractal.escapeCriterion)
             break;
     }
 
-    float r = length(z);
-    return rDiv(r == 0.0f ? r : r * log(r), 2.0f * length(dz));
+    float r = length(w);
+    return rDiv(r == 0.0f ? r : r * log(r), 2.0f * length(dw));
 }
 
 #if MANDELBULB_SDF_TYPE == 0
-float sdfMandelbulb(Fractal fractal, vec3 z, vec3 c) {
-    vec3 dz = vec3(0.0f, 0.0f, 0.0f);
+float sdfMandelbulb(Fractal fractal, vec3 w, vec3 c) {
+    vec3 dw = vec3(0.0f, 0.0f, 0.0f);
     vec3 dc = vec3(1.0f, 0.0f, 0.0f);
 
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        vec3 zp = tPow(z, fractal.power - 1u);
+        vec3 wp = tPow(w, fractal.power - 1u);
 
         // NOTE: The product of trinions does not make the power.
-        z = tAdd(tPow(z, fractal.power), c);
-        dz = tAdd(float(fractal.power) * tMul(zp, dz), dc);
+        w = tAdd(tPow(w, fractal.power), c);
+        dw = tAdd(float(fractal.power) * tMul(wp, dw), dc);
 
-        if (length(z) > fractal.escapeCriterion)
+        if (length(w) > fractal.escapeCriterion)
             break;
     }
 
-    float r = length(z);
-    return rDiv(r == 0.0f ? r : r * log(r), 2.0f * length(dz));
+    float r = length(w);
+    return rDiv(r == 0.0f ? r : r * log(r), 2.0f * length(dw));
 }
 #elif MANDELBULB_SDF_TYPE == 1
-float sdfMandelbulb(Fractal fractal, vec3 z, vec3 c) {
-    float dz = 0.0f;
+float sdfMandelbulb(Fractal fractal, vec3 w, vec3 c) {
+    float dw = 0.0f;
     float dc = 1.0f;
 
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        float zp = rPow(length(z), float(fractal.power - 1u));
+        float wp = rPow(length(w), float(fractal.power - 1u));
 
-        z = tAdd(tPow(z, fractal.power), c);
-        dz = float(fractal.power) * zp * dz + dc;
+        w = tAdd(tPow(w, fractal.power), c);
+        dw = float(fractal.power) * wp * dw + dc;
 
-        if (length(z) > fractal.escapeCriterion)
+        if (length(w) > fractal.escapeCriterion)
             break;
     }
 
-    float r = length(z);
-    return rDiv(r == 0.0f ? r : r * log(r), 2.0f * dz);
+    float r = length(w);
+    return rDiv(r == 0.0f ? r : r * log(r), 2.0f * dw);
 }
 #endif
 
@@ -602,11 +602,11 @@ float sdfFractal(Fractal fractal, vec3 position) {
 #endif
 }
 
-vec3 computeNormalJulia(Fractal fractal, vec4 z, vec4 c) {
-    DualQ dzx = DualQ(z, vec4(1.0f, 0.0f, 0.0f, 0.0f));
-    DualQ dzy = DualQ(z, vec4(0.0f, 1.0f, 0.0f, 0.0f));
-    DualQ dzz = DualQ(z, vec4(0.0f, 0.0f, 1.0f, 0.0f));
-    DualQ dzw = DualQ(z, vec4(0.0f, 0.0f, 0.0f, 1.0f));
+vec3 computeNormalJulia(Fractal fractal, vec4 w, vec4 c) {
+    DualQ dwx = DualQ(w, vec4(1.0f, 0.0f, 0.0f, 0.0f));
+    DualQ dwy = DualQ(w, vec4(0.0f, 1.0f, 0.0f, 0.0f));
+    DualQ dwz = DualQ(w, vec4(0.0f, 0.0f, 1.0f, 0.0f));
+    DualQ dww = DualQ(w, vec4(0.0f, 0.0f, 0.0f, 1.0f));
 
     DualQ dcx = DualQ(c, vec4(0.0f, 0.0f, 0.0f, 0.0f));
     DualQ dcy = DualQ(c, vec4(0.0f, 0.0f, 0.0f, 0.0f));
@@ -614,24 +614,24 @@ vec3 computeNormalJulia(Fractal fractal, vec4 z, vec4 c) {
     DualQ dcw = DualQ(c, vec4(0.0f, 0.0f, 0.0f, 0.0f));
 
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        dzx = dqAdd(dqPow(dzx, fractal.power), dcx);
-        dzy = dqAdd(dqPow(dzy, fractal.power), dcy);
-        dzz = dqAdd(dqPow(dzz, fractal.power), dcz);
-        dzw = dqAdd(dqPow(dzw, fractal.power), dcw);
+        dwx = dqAdd(dqPow(dwx, fractal.power), dcx);
+        dwy = dqAdd(dqPow(dwy, fractal.power), dcy);
+        dwz = dqAdd(dqPow(dwz, fractal.power), dcz);
+        dww = dqAdd(dqPow(dww, fractal.power), dcw);
 
-        if (length(dzx.r) > fractal.escapeCriterion)
+        if (length(dwx.r) > fractal.escapeCriterion)
             break;
     }
 
-    mat4 J = mat4(dzx.d, dzy.d, dzz.d, dzw.d);
-    return rNormalize((dzx.r * J).xyz);
+    mat4 J = mat4(dwx.d, dwy.d, dwz.d, dww.d);
+    return rNormalize((dwx.r * J).xyz);
 }
 
-vec3 computeNormalMandelbrot(Fractal fractal, vec4 z, vec4 c) {
-    DualQ dzx = DualQ(z, vec4(0.0f, 0.0f, 0.0f, 0.0f));
-    DualQ dzy = DualQ(z, vec4(0.0f, 0.0f, 0.0f, 0.0f));
-    DualQ dzz = DualQ(z, vec4(0.0f, 0.0f, 0.0f, 0.0f));
-    DualQ dzw = DualQ(z, vec4(0.0f, 0.0f, 0.0f, 0.0f));
+vec3 computeNormalMandelbrot(Fractal fractal, vec4 w, vec4 c) {
+    DualQ dwx = DualQ(w, vec4(0.0f, 0.0f, 0.0f, 0.0f));
+    DualQ dwy = DualQ(w, vec4(0.0f, 0.0f, 0.0f, 0.0f));
+    DualQ dwz = DualQ(w, vec4(0.0f, 0.0f, 0.0f, 0.0f));
+    DualQ dww = DualQ(w, vec4(0.0f, 0.0f, 0.0f, 0.0f));
 
     DualQ dcx = DualQ(c, vec4(1.0f, 0.0f, 0.0f, 0.0f));
     DualQ dcy = DualQ(c, vec4(0.0f, 1.0f, 0.0f, 0.0f));
@@ -639,39 +639,39 @@ vec3 computeNormalMandelbrot(Fractal fractal, vec4 z, vec4 c) {
     DualQ dcw = DualQ(c, vec4(0.0f, 0.0f, 0.0f, 1.0f));
 
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        dzx = dqAdd(dqPow(dzx, fractal.power), dcx);
-        dzy = dqAdd(dqPow(dzy, fractal.power), dcy);
-        dzz = dqAdd(dqPow(dzz, fractal.power), dcz);
-        dzw = dqAdd(dqPow(dzw, fractal.power), dcw);
+        dwx = dqAdd(dqPow(dwx, fractal.power), dcx);
+        dwy = dqAdd(dqPow(dwy, fractal.power), dcy);
+        dwz = dqAdd(dqPow(dwz, fractal.power), dcz);
+        dww = dqAdd(dqPow(dww, fractal.power), dcw);
 
-        if (length(dzx.r) > fractal.escapeCriterion)
+        if (length(dwx.r) > fractal.escapeCriterion)
             break;
     }
 
-    mat4 J = mat4(dzx.d, dzy.d, dzz.d, dzw.d);
-    return rNormalize((dzx.r * J).xyz);
+    mat4 J = mat4(dwx.d, dwy.d, dwz.d, dww.d);
+    return rNormalize((dwx.r * J).xyz);
 }
 
-vec3 computeNormalMandelbulb(Fractal fractal, vec3 z, vec3 c) {
-    DualT dzx = DualT(z, vec3(0.0f, 0.0f, 0.0f));
-    DualT dzy = DualT(z, vec3(0.0f, 0.0f, 0.0f));
-    DualT dzz = DualT(z, vec3(0.0f, 0.0f, 0.0f));
+vec3 computeNormalMandelbulb(Fractal fractal, vec3 w, vec3 c) {
+    DualT dwx = DualT(w, vec3(0.0f, 0.0f, 0.0f));
+    DualT dwy = DualT(w, vec3(0.0f, 0.0f, 0.0f));
+    DualT dwz = DualT(w, vec3(0.0f, 0.0f, 0.0f));
 
     DualT dcx = DualT(c, vec3(1.0f, 0.0f, 0.0f));
     DualT dcy = DualT(c, vec3(0.0f, 1.0f, 0.0f));
     DualT dcz = DualT(c, vec3(0.0f, 0.0f, 1.0f));
 
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        dzx = dtAdd(dtPow(dzx, fractal.power), dcx);
-        dzy = dtAdd(dtPow(dzy, fractal.power), dcy);
-        dzz = dtAdd(dtPow(dzz, fractal.power), dcz);
+        dwx = dtAdd(dtPow(dwx, fractal.power), dcx);
+        dwy = dtAdd(dtPow(dwy, fractal.power), dcy);
+        dwz = dtAdd(dtPow(dwz, fractal.power), dcz);
 
-        if (length(dzx.r) > fractal.escapeCriterion)
+        if (length(dwx.r) > fractal.escapeCriterion)
             break;
     }
 
-    mat3 J = mat3(dzx.d, dzy.d, dzz.d);
-    return rNormalize(dzx.r * J);
+    mat3 J = mat3(dwx.d, dwy.d, dwz.d);
+    return rNormalize(dwx.r * J);
 }
 
 vec3 computeNormalFractal(Fractal fractal, vec3 position) {
