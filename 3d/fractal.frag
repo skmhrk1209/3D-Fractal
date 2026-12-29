@@ -225,7 +225,7 @@ vec4 rNormalize(vec4 r) { return rDiv(r, length(r)); }
 
 // ---------------- complex ---------------- //
 
-vec2 cMul(vec2 c1, vec2 c2) { return vec2(c1.x * c2.x - c1.y * c2.y, c1.y * c2.x + c1.x * c2.y); }
+vec2 cMul(vec2 c1, vec2 c2) { return vec2(c1.x * c2.x - c1.y * c2.y, c1.x * c2.y + c1.y * c2.x); }
 
 vec2 cPow(vec2 c, uint n) {
     vec2 p = vec2(1.0f, 0.0f);
@@ -329,13 +329,18 @@ DualReal rPow(DualReal dr, float n) {
     return DualReal(rPow(dr.r, n), dr.d * n * p);
 }
 DualReal rPow(DualReal dr, uint n) {
-    float p = rPow(dr.r, max(n, 1u) - 1u);
-    return DualReal(rPow(dr.r, n), dr.d * float(n) * p);
+    DualReal dp = DualReal(1.0f, 0.0f);
+    for (uint i = 0u; i < n; ++i) {
+        dp = rMul(dp, dr);
+    }
+    return dp;
 }
 
 DualReal rDiv(DualReal dr1, DualReal dr2) {
     return DualReal(rDiv(dr1.r, dr2.r), rDiv(dr1.d * dr2.r - dr1.r * dr2.d, dr2.r * dr2.r));
 }
+
+DualReal rNeg(DualReal dr) { return DualReal(-dr.r, -dr.d); }
 
 DualReal rSqrt(DualReal dr) { return DualReal(rSqrt(dr.r), dr.d / max(rSqrt(dr.r), epsilon) / 2.0f); }
 
@@ -386,6 +391,8 @@ DualComplex cConj(DualComplex dc) { return DualComplex(cConj(dc.r), cConj(dc.d))
 DualComplex cInv(DualComplex dc) { return DualComplex(cInv(dc.r), -cMul(cMul(cInv(dc.r), dc.d), cInv(dc.r))); }
 
 DualComplex cDiv(DualComplex dc1, DualComplex dc2) { return cMul(dc1, cInv(dc2)); }
+
+DualComplex cNeg(DualComplex dc) { return DualComplex(-dc.r, -dc.d); }
 
 DualComplex cSqrt(DualComplex dc) {
     vec2 s = cSqrt(dc.r);
@@ -465,6 +472,8 @@ DualTrinion tDiv(DualTrinion dt, DualReal dr) {
     return DualTrinion(rDiv(dt.r, dr.r), rDiv(dt.d * dr.r - dt.r * dr.d, dr.r * dr.r));
 }
 
+DualTrinion tNeg(DualTrinion dt) { return DualTrinion(-dt.r, -dt.d); }
+
 DualTrinion tNormalize(DualTrinion dt) { return tDiv(dt, tLength(dt)); }
 
 // ---------------- dual quaternion ---------------- //
@@ -504,6 +513,8 @@ DualQuaternion qConj(DualQuaternion dq) { return DualQuaternion(qConj(dq.r), qCo
 DualQuaternion qInv(DualQuaternion dq) { return DualQuaternion(qInv(dq.r), -qMul(qMul(qInv(dq.r), dq.d), qInv(dq.r))); }
 
 DualQuaternion qDiv(DualQuaternion dq1, DualQuaternion dq2) { return qMul(dq1, qInv(dq2)); }
+
+DualQuaternion qNeg(DualQuaternion dq) { return DualQuaternion(-dq.r, -dq.d); }
 
 DualQuaternion qSqrt(DualQuaternion dq) {
     vec4 s = qSqrt(dq.r);
