@@ -93,7 +93,7 @@ vec4 rNormalize(vec4 r) { return rDiv(r, length(r)); }
 
 // ---------------- complex ---------------- //
 
-vec2 cMul(vec2 c1, vec2 c2) { return vec2(c1.x * c2.x - c1.y * c2.y, c1.y * c2.x + c1.x * c2.y); }
+vec2 cMul(vec2 c1, vec2 c2) { return vec2(c1.x * c2.x - c1.y * c2.y, c1.x * c2.y + c1.y * c2.x); }
 
 vec2 cPow(vec2 c, uint n) {
     vec2 p = vec2(1.0f, 0.0f);
@@ -121,11 +121,13 @@ float sdfJulia(Fractal fractal, vec2 w, vec2 c) {
     vec2 dw = vec2(1.0f, 0.0f);
     vec2 dc = vec2(0.0f, 0.0f);
 
+    uint p = fractal.power;
+
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        vec2 wp = cPow(w, fractal.power - 1u);
+        vec2 wp = cPow(w, p - 1u);
 
         w = cMul(wp, w) + c;
-        dw = cMul(wp, dw) * float(fractal.power) + dc;
+        dw = cMul(wp, dw) * float(p) + dc;
 
         if (length(w) > fractal.escapeCriterion)
             break;
@@ -144,11 +146,13 @@ float sdfMandelbrot(Fractal fractal, vec2 w, vec2 c) {
     vec2 dw = vec2(0.0f, 0.0f);
     vec2 dc = vec2(1.0f, 0.0f);
 
+    uint p = fractal.power;
+
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        vec2 wp = cPow(w, fractal.power - 1u);
+        vec2 wp = cPow(w, p - 1u);
 
         w = cMul(wp, w) + c;
-        dw = cMul(wp, dw) * float(fractal.power) + dc;
+        dw = cMul(wp, dw) * float(p) + dc;
 
         if (length(w) > fractal.escapeCriterion)
             break;
