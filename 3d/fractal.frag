@@ -4,7 +4,7 @@ precision highp int;
 precision highp float;
 precision highp sampler2D;
 
-// 0: Julia set, 1: Mandelbrot set, 2: Mandelbulb
+// 0: Julia set, 1: Mandelbrot set, 2: Mandelbulb, 3: Weierbulb
 #ifndef FRACTAL_TYPE
 #define FRACTAL_TYPE 0
 #endif
@@ -79,6 +79,7 @@ struct DirectionalLight {
 
 struct Fractal {
     uint power;
+    ivec2 lattice;
     vec4 constant;
     uint maxNumIterations;
     float escapeCriterion;
@@ -311,6 +312,191 @@ vec4 qSqrt(vec4 q) {
     return vec4(s.x, v * s.y);
 }
 
+// ---------------- riemann ---------------- //
+
+// ζ = X / Y
+struct Riemann {
+    vec2 X;
+    vec2 Y;
+};
+
+// ||ζ|| := √(|X|² + |Y|²)
+float rLength(Riemann r) { return rSqrt(dot(r.X, r.X) + dot(r.Y, r.Y)); }
+
+// ζ(v) = (x + i y) / (1 - z)
+Riemann projectV1(vec3 v) { return Riemann(v.xy, vec2(1.0f - v.z, 0.0f)); }
+
+// ζ(v) = (1 + z) / (x - i y)
+Riemann projectV2(vec3 v) { return Riemann(vec2(1.0f + v.z, 0.0f), cConj(v.xy)); }
+
+Riemann project(vec3 v) {
+    Riemann r1 = projectV1(v);
+    Riemann r2 = projectV2(v);
+    if (rLength(r1) > rLength(r2))
+        return r1;
+    else
+        return r2;
+}
+
+// v(ζ) = (2ζ, |ζ|² - 1) / (|ζ|² + 1)
+vec3 unproject(Riemann r) {
+    float A = dot(r.X, r.X);
+    float B = dot(r.Y, r.Y);
+    vec2 C = cMul(r.X, cConj(r.Y)) * 2.0f;
+    float D = A - B;
+    float E = A + B;
+    return rDiv(vec3(C, D), E);
+}
+
+// ---------------- elliptic ---------------- //
+
+// P(z) = (℘(z), ℘'(z)) = (X, Y) / Z
+struct Elliptic {
+    vec2 X;
+    vec2 Y;
+    vec2 Z;
+};
+
+// ||P|| := √(|X|² + |Y|² + |Z|²)
+float eLength(Elliptic e) { return rSqrt(dot(e.X, e.X) + dot(e.Y, e.Y) + dot(e.Z, e.Z)); }
+
+// P(-z) = (℘(z), -℘'(z))
+Elliptic eNeg(Elliptic e) { return Elliptic(e.X, -e.Y, e.Z); }
+
+// P / ||P||
+Elliptic eNormalize(Elliptic e) {
+    float N = eLength(e);
+    return Elliptic(rDiv(e.X, N), rDiv(e.Y, N), rDiv(e.Z, N));
+}
+
+// Reference: Joost Renes et al., "Complete Addition Formulas for Prime Order Elliptic Curves", 2016
+// P(z₁ + z₂) = (℘(z₁ + z₂), ℘'(z₁ + z₂))
+// (1) 12x₁x₂x₃ + (y₁ + y₂)y₃ = y₁y₂ - 3√2
+// (2) (y₁y₂ + 3√2)x₃ - (x₁y₂ + y₁x₂)y₃ = -3√2(x₁ + x₂)
+// where z₃ = z₁ + z₂, (xₖ, yₖ) = P(zₖ)
+Elliptic eAddV1(Elliptic e1, Elliptic e2) {
+    vec2 XX = cMul(e1.X, e2.X);
+    vec2 YY = cMul(e1.Y, e2.Y);
+    vec2 ZZ = cMul(e1.Z, e2.Z) * rSqrt(2.0f) * 3.0f;
+
+    vec2 XY = cMul(e1.X, e2.Y) + cMul(e1.Y, e2.X);
+    vec2 YZ = cMul(e1.Y, e2.Z) + cMul(e1.Z, e2.Y);
+    vec2 ZX = cMul(e1.Z, e2.X) + cMul(e1.X, e2.Z);
+
+    vec2 A = YY - ZZ;
+    vec2 B = YY + ZZ;
+
+    vec2 X = cMul(A, XY) - cMul(YZ, ZX) * rSqrt(2.0f) * 3.0f;
+    vec2 Y = cMul(A, B) + cMul(XX, ZX) * rSqrt(2.0f) * 36.0f;
+    vec2 Z = cMul(B, YZ) + cMul(XX, XY) * 12.0f;
+
+    return Elliptic(X, Y, Z);
+}
+
+// Reference: Joost Renes et al., "Complete Addition Formulas for Prime Order Elliptic Curves", 2016
+// P(z₁ + z₂) = (℘(z₁ + z₂), ℘'(z₁ + z₂))
+// (1) 12x₁x₂x₃ + (y₁ + y₂)y₃ = y₁y₂ - 3√2
+// (3) (y₁ - y₂)x₃ + (x₁ - x₂)y₃ = y₁x₂ - x₁y₂
+// where z₃ = z₁ + z₂, (xₖ, yₖ) = P(zₖ)
+Elliptic eAddV2(Elliptic e1, Elliptic e2) {
+    vec2 XX = cMul(e1.X, e2.X);
+    vec2 YY = cMul(e1.Y, e2.Y);
+    vec2 ZZ = cMul(e1.Z, e2.Z) * rSqrt(2.0f) * 3.0f;
+
+    vec2 XY = cMul(e1.X, e2.Y) - cMul(e1.Y, e2.X);
+    vec2 YZ = cMul(e1.Y, e2.Z) - cMul(e1.Z, e2.Y);
+    vec2 ZX = cMul(e1.Z, e2.X) - cMul(e1.X, e2.Z);
+
+    vec2 A = YY - ZZ;
+    vec2 B = cMul(e1.Y, e2.Z) + cMul(e1.Z, e2.Y);
+
+    vec2 X = cMul(A, ZX) - cMul(B, XY);
+    vec2 Y = cMul(XX, XY) * 12.0f + cMul(A, YZ);
+    vec2 Z = cMul(XX, ZX) * 12.0f + cMul(B, YZ);
+
+    return Elliptic(X, Y, Z);
+}
+
+Elliptic eAdd(Elliptic e1, Elliptic e2) {
+    Elliptic e3 = eAddV1(e1, e2);
+    Elliptic e4 = eAddV2(e1, e2);
+    if (eLength(e3) > eLength(e4))
+        return eNormalize(e3);
+    else
+        return eNormalize(e4);
+}
+
+// P(nz) = P(z + z + ... + z)
+// P(0) = (0, 1, 0)
+Elliptic eMul(Elliptic e, int n) {
+    Elliptic en = Elliptic(vec2(0.0f, 0.0f), vec2(1.0f, 0.0f), vec2(0.0f, 0.0f));
+    if (n < 0)
+        e = eNeg(e);
+    for (uint i = uint(abs(n)); i > 0u; i /= 2u) {
+        if (i % 2u == 1u)
+            en = eAdd(en, e);
+        e = eAdd(e, e);
+    }
+    return en;
+}
+
+// P(λz) = P(mz + n(ωz))
+// P(ωz) = (ω℘(z), ℘'(z))
+Elliptic eMul(Elliptic e, int m, int n) {
+    vec2 w = vec2(-0.5f, rSqrt(3.0f) * 0.5f);
+    Elliptic ew = Elliptic(cMul(w, e.X), e.Y, e.Z);
+    return eAdd(eMul(e, m), eMul(ew, n));
+}
+
+// P(z) = (℘(z), ℘'(z)) = (ζ, √(4ζ³ + √2))
+Elliptic lift(Riemann r) {
+    vec2 S = cSqrt(r.Y);
+    vec2 X = cMul(r.X, S);
+    vec2 Z = cMul(r.Y, S);
+    vec2 A = cPow(r.X, 3u) * 4.0f;
+    vec2 B = cPow(r.Y, 3u) * rSqrt(2.0f);
+    vec2 Y = cSqrt(A + B);
+    return eNormalize(Elliptic(X, Y, Z));
+}
+
+// ζ = ℘(z)
+Riemann unliftV1(Elliptic e) { return Riemann(e.X, e.Z); }
+
+// ζ = (℘'(z)² - √2) / 4℘(z)²
+Riemann unliftV2(Elliptic e) {
+    vec2 X = cPow(e.Y, 2u) - cPow(e.Z, 2u) * rSqrt(2.0f);
+    vec2 Y = cPow(e.X, 2u) * 4.0f;
+    return Riemann(X, Y);
+}
+
+Riemann unlift(Elliptic e) {
+    Riemann r1 = unliftV1(e);
+    Riemann r2 = unliftV2(e);
+    if (rLength(r1) > rLength(r2))
+        return r1;
+    else
+        return r2;
+}
+
+// |m + nω| = √(m² - mn + n²)
+float getPower(int m, int n) { return rSqrt(float(m * m - m * n + n * n)); }
+
+// `tPow` for Weierbulb
+// (1) [project] unit sphere -> Riemann sphere
+// (2) [lift] Riemann sphere -> elliptic curve
+// (3) [eMul] multiplication on the elliptic curve
+// (4) [unlift] elliptic curve -> Riemann sphere
+// (5) [unproject] Riemann sphere -> unit sphere
+vec3 tPow(vec3 t, int m, int n) {
+    vec3 v1 = rNormalize(t);
+    Elliptic e1 = lift(project(v1));
+    Elliptic e2 = eMul(e1, m, n);
+    vec3 v2 = unproject(unlift(e2));
+    float r1 = length(t);
+    float r2 = rPow(r1, getPower(m, n));
+    return v2 * r2;
+}
+
 // ---------------- dual real ---------------- //
 
 struct DualReal {
@@ -523,6 +709,203 @@ DualQuaternion qSqrt(DualQuaternion dq) {
 
 DualQuaternion qNormalize(DualQuaternion dq) { return qDiv(dq, qLength(dq)); }
 
+// ---------------- dual riemann ---------------- //
+
+// ζ = X / Y
+struct DualRiemann {
+    DualComplex dX; // (X, X')
+    DualComplex dY; // (Y, Y')
+};
+
+// ||ζ|| := √(|X|² + |Y|²)
+DualReal rLength(DualRiemann dr) { return rSqrt(rAdd(cDot(dr.dX, dr.dX), cDot(dr.dY, dr.dY))); }
+
+// ζ(v) = (x + i y) / (1 - z)
+DualRiemann projectV1(DualTrinion dt) {
+    Riemann r = projectV1(dt.r);
+    DualComplex dX = DualComplex(r.X, dt.d.xy);
+    DualComplex dY = DualComplex(r.Y, vec2(-dt.d.z, 0.0f));
+    return DualRiemann(dX, dY);
+}
+
+// ζ(v) = (1 + z) / (x - i y)
+DualRiemann projectV2(DualTrinion dt) {
+    Riemann r = projectV2(dt.r);
+    DualComplex dX = DualComplex(r.X, vec2(dt.d.z, 0.0f));
+    DualComplex dY = DualComplex(r.Y, cConj(dt.d.xy));
+    return DualRiemann(dX, dY);
+}
+
+DualRiemann project(DualTrinion dt) {
+    DualRiemann dr1 = projectV1(dt);
+    DualRiemann dr2 = projectV2(dt);
+    if (rLength(dr1).r > rLength(dr2).r)
+        return dr1;
+    else
+        return dr2;
+}
+
+// v(ζ) = (2ζ, |ζ|² - 1) / (|ζ|² + 1)
+DualTrinion unproject(DualRiemann dr) {
+    DualReal dA = cDot(dr.dX, dr.dX);
+    DualReal dB = cDot(dr.dY, dr.dY);
+    DualComplex dC = cMul(cMul(dr.dX, cConj(dr.dY)), DualReal(2.0f, 0.0f));
+    DualReal dD = rSub(dA, dB);
+    DualReal dE = rAdd(dA, dB);
+    return tDiv(DualTrinion(vec3(dC.r, dD.r), vec3(dC.d, dD.d)), dE);
+}
+
+// ---------------- dual elliptic ---------------- //
+
+// P(z) = (℘(z), ℘'(z)) = (X, Y) / Z
+struct DualElliptic {
+    DualComplex dX; // (X, X')
+    DualComplex dY; // (Y, Y')
+    DualComplex dZ; // (Z, Z')
+};
+
+// ||P|| := √(|X|² + |Y|² + |Z|²)
+DualReal eLength(DualElliptic de) {
+    return rSqrt(rAdd(rAdd(cDot(de.dX, de.dX), cDot(de.dY, de.dY)), cDot(de.dZ, de.dZ)));
+}
+
+// P(-z) = (℘(z), -℘'(z))
+DualElliptic eNeg(DualElliptic de) { return DualElliptic(de.dX, cNeg(de.dY), de.dZ); }
+
+// P / ||P||
+DualElliptic eNormalize(DualElliptic de) {
+    DualReal dN = eLength(de);
+    return DualElliptic(cDiv(de.dX, dN), cDiv(de.dY, dN), cDiv(de.dZ, dN));
+}
+
+// Reference: Joost Renes et al., "Complete Addition Formulas for Prime Order Elliptic Curves", 2016
+// P(z₁ + z₂) = (℘(z₁ + z₂), ℘'(z₁ + z₂))
+// (1) 12x₁x₂x₃ + (y₁ + y₂)y₃ = y₁y₂ - 3√2
+// (2) (y₁y₂ + 3√2)x₃ - (x₁y₂ + y₁x₂)y₃ = -3√2(x₁ + x₂)
+// where z₃ = z₁ + z₂, (xₖ, yₖ) = P(zₖ)
+DualElliptic eAddV1(DualElliptic de1, DualElliptic de2) {
+    DualComplex dXX = cMul(de1.dX, de2.dX);
+    DualComplex dYY = cMul(de1.dY, de2.dY);
+    DualComplex dZZ = cMul(cMul(de1.dZ, de2.dZ), DualReal(rSqrt(2.0f) * 3.0f, 0.0f));
+
+    DualComplex dXY = cAdd(cMul(de1.dX, de2.dY), cMul(de1.dY, de2.dX));
+    DualComplex dYZ = cAdd(cMul(de1.dY, de2.dZ), cMul(de1.dZ, de2.dY));
+    DualComplex dZX = cAdd(cMul(de1.dZ, de2.dX), cMul(de1.dX, de2.dZ));
+
+    DualComplex dA = cSub(dYY, dZZ);
+    DualComplex dB = cAdd(dYY, dZZ);
+
+    DualComplex dX = cSub(cMul(dA, dXY), cMul(cMul(dYZ, dZX), DualReal(rSqrt(2.0f) * 3.0f, 0.0f)));
+    DualComplex dY = cAdd(cMul(dA, dB), cMul(cMul(dXX, dZX), DualReal(rSqrt(2.0f) * 36.0f, 0.0f)));
+    DualComplex dZ = cAdd(cMul(dB, dYZ), cMul(cMul(dXX, dXY), DualReal(12.0f, 0.0f)));
+
+    return DualElliptic(dX, dY, dZ);
+}
+
+// Reference: Joost Renes et al., "Complete Addition Formulas for Prime Order Elliptic Curves", 2016
+// P(z₁ + z₂) = (℘(z₁ + z₂), ℘'(z₁ + z₂))
+// (1) 12x₁x₂x₃ + (y₁ + y₂)y₃ = y₁y₂ - 3√2
+// (3) (y₁ - y₂)x₃ + (x₁ - x₂)y₃ = y₁x₂ - x₁y₂
+// where z₃ = z₁ + z₂, (xₖ, yₖ) = P(zₖ)
+DualElliptic eAddV2(DualElliptic de1, DualElliptic de2) {
+    DualComplex dXX = cMul(de1.dX, de2.dX);
+    DualComplex dYY = cMul(de1.dY, de2.dY);
+    DualComplex dZZ = cMul(cMul(de1.dZ, de2.dZ), DualReal(rSqrt(2.0f) * 3.0f, 0.0f));
+
+    DualComplex dXY = cSub(cMul(de1.dX, de2.dY), cMul(de1.dY, de2.dX));
+    DualComplex dYZ = cSub(cMul(de1.dY, de2.dZ), cMul(de1.dZ, de2.dY));
+    DualComplex dZX = cSub(cMul(de1.dZ, de2.dX), cMul(de1.dX, de2.dZ));
+
+    DualComplex dA = cSub(dYY, dZZ);
+    DualComplex dB = cAdd(cMul(de1.dY, de2.dZ), cMul(de1.dZ, de2.dY));
+
+    DualComplex dX = cSub(cMul(dA, dZX), cMul(dB, dXY));
+    DualComplex dY = cAdd(cMul(cMul(dXX, dXY), DualReal(12.0f, 0.0f)), cMul(dA, dYZ));
+    DualComplex dZ = cAdd(cMul(cMul(dXX, dZX), DualReal(12.0f, 0.0f)), cMul(dB, dYZ));
+
+    return DualElliptic(dX, dY, dZ);
+}
+
+DualElliptic eAdd(DualElliptic de1, DualElliptic de2) {
+    DualElliptic de3 = eAddV1(de1, de2);
+    DualElliptic de4 = eAddV2(de1, de2);
+    if (eLength(de3).r > eLength(de4).r)
+        return eNormalize(de3);
+    else
+        return eNormalize(de4);
+}
+
+// P(nz) = P(z + z + ... + z)
+// P(0) = (0, 1, 0)
+DualElliptic eMul(DualElliptic de, int n) {
+    DualComplex dX = DualComplex(vec2(0.0f, 0.0f), vec2(0.0f, 0.0f));
+    DualComplex dY = DualComplex(vec2(1.0f, 0.0f), vec2(0.0f, 0.0f));
+    DualComplex dZ = DualComplex(vec2(0.0f, 0.0f), vec2(0.0f, 0.0f));
+    DualElliptic den = DualElliptic(dX, dY, dZ);
+    if (n < 0)
+        de = eNeg(de);
+    for (uint i = uint(abs(n)); i > 0u; i /= 2u) {
+        if (i % 2u == 1u)
+            den = eAdd(den, de);
+        de = eAdd(de, de);
+    }
+    return den;
+}
+
+// P(λz) = P(mz + n(ωz))
+// P(ωz) = (ω℘(z), ℘'(z))
+DualElliptic eMul(DualElliptic de, int m, int n) {
+    DualComplex dw = DualComplex(vec2(-0.5f, rSqrt(3.0f) * 0.5f), vec2(0.0f, 0.0f));
+    DualElliptic dew = DualElliptic(cMul(dw, de.dX), de.dY, de.dZ);
+    return eAdd(eMul(de, m), eMul(dew, n));
+}
+
+// P(z) = (℘(z), ℘'(z)) = (ζ, √(4ζ³ + √2))
+DualElliptic lift(DualRiemann dr) {
+    DualComplex dS = cSqrt(dr.dY);
+    DualComplex dX = cMul(dr.dX, dS);
+    DualComplex dZ = cMul(dr.dY, dS);
+    DualComplex dA = cMul(cPow(dr.dX, 3u), DualReal(4.0f, 0.0f));
+    DualComplex dB = cMul(cPow(dr.dY, 3u), DualReal(rSqrt(2.0f), 0.0f));
+    DualComplex dY = cSqrt(cAdd(dA, dB));
+    return eNormalize(DualElliptic(dX, dY, dZ));
+}
+
+// ζ = ℘(z)
+DualRiemann unliftV1(DualElliptic de) { return DualRiemann(de.dX, de.dZ); }
+
+// ζ = (℘'(z)² - √2) / 4℘(z)²
+DualRiemann unliftV2(DualElliptic de) {
+    DualComplex dX = cSub(cPow(de.dY, 2u), cMul(cPow(de.dZ, 2u), DualReal(rSqrt(2.0f), 0.0f)));
+    DualComplex dY = cMul(cPow(de.dX, 2u), DualReal(4.0f, 0.0f));
+    return DualRiemann(dX, dY);
+}
+
+DualRiemann unlift(DualElliptic de) {
+    DualRiemann dr1 = unliftV1(de);
+    DualRiemann dr2 = unliftV2(de);
+    if (rLength(dr1).r > rLength(dr2).r)
+        return dr1;
+    else
+        return dr2;
+}
+
+// `tPow` for Weierbulb
+// (1) [project] unit sphere -> Riemann sphere
+// (2) [lift] Riemann sphere -> elliptic curve
+// (3) [eMul] multiplication on the elliptic curve
+// (4) [unlift] elliptic curve -> Riemann sphere
+// (5) [unproject] Riemann sphere -> unit sphere
+DualTrinion tPow(DualTrinion dt, int m, int n) {
+    DualTrinion dv1 = tNormalize(dt);
+    DualElliptic de1 = lift(project(dv1));
+    DualElliptic de2 = eMul(de1, m, n);
+    DualTrinion dv2 = unproject(unlift(de2));
+    DualReal dr1 = tLength(dt);
+    DualReal dr2 = rPow(dr1, getPower(m, n));
+    return tMul(dv2, dr2);
+}
+
 // ---------------- fractals ---------------- //
 
 // Reference: Yumei Dang et al., "Hypercomplex Iterations: Distance Estimation and Higher Dimensional Fractals", 2002
@@ -618,14 +1001,39 @@ float sdfMandelbulb(Fractal fractal, vec3 w, vec3 c) {
 }
 #endif
 
+float sdfWeierbulb(Fractal fractal, vec3 w, vec3 c) {
+    float dw = 0.0f;
+    float dc = 1.0f;
+
+    int m = fractal.lattice.x;
+    int n = fractal.lattice.y;
+    float p = getPower(m, n);
+
+    for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
+        float wp = rPow(length(w), p - 1.0f);
+
+        w = tPow(w, m, n) + c;
+        dw = wp * dw * p + dc;
+
+        if (length(w) > fractal.escapeCriterion)
+            break;
+    }
+
+    float r = length(w);
+
+    return rDiv(r == 0.0f ? r : r * log(r), dw * 2.0f);
+}
+
 float sdfFractal(Fractal fractal, vec3 position) {
     vec4 criticalPoint = vec4(0.0f);
 #if FRACTAL_TYPE == 0
     return sdfJulia(fractal, vec4(position, 0.0f), fractal.constant);
 #elif FRACTAL_TYPE == 1
     return sdfMandelbrot(fractal, criticalPoint, vec4(position, 0.0f));
-#else
+#elif FRACTAL_TYPE == 2
     return sdfMandelbulb(fractal, criticalPoint.xyz, position);
+#else
+    return sdfWeierbulb(fractal, criticalPoint.xyz, position);
 #endif
 }
 
@@ -710,14 +1118,42 @@ vec3 computeNormalMandelbulb(Fractal fractal, vec3 w, vec3 c) {
     return rNormalize(dwx.r * J);
 }
 
+vec3 computeNormalWeierbulb(Fractal fractal, vec3 w, vec3 c) {
+    DualTrinion dwx = DualTrinion(w, vec3(0.0f, 0.0f, 0.0f));
+    DualTrinion dwy = DualTrinion(w, vec3(0.0f, 0.0f, 0.0f));
+    DualTrinion dwz = DualTrinion(w, vec3(0.0f, 0.0f, 0.0f));
+
+    DualTrinion dcx = DualTrinion(c, vec3(1.0f, 0.0f, 0.0f));
+    DualTrinion dcy = DualTrinion(c, vec3(0.0f, 1.0f, 0.0f));
+    DualTrinion dcz = DualTrinion(c, vec3(0.0f, 0.0f, 1.0f));
+
+    int m = fractal.lattice.x;
+    int n = fractal.lattice.y;
+
+    for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
+        dwx = tAdd(tPow(dwx, m, n), dcx);
+        dwy = tAdd(tPow(dwy, m, n), dcy);
+        dwz = tAdd(tPow(dwz, m, n), dcz);
+
+        if (length(dwx.r) > fractal.escapeCriterion)
+            break;
+    }
+
+    mat3 J = mat3(dwx.d, dwy.d, dwz.d);
+
+    return rNormalize(dwx.r * J);
+}
+
 vec3 computeNormalFractal(Fractal fractal, vec3 position) {
     vec4 criticalPoint = vec4(0.0f);
 #if FRACTAL_TYPE == 0
     return computeNormalJulia(fractal, vec4(position, 0.0f), fractal.constant);
 #elif FRACTAL_TYPE == 1
     return computeNormalMandelbrot(fractal, criticalPoint, vec4(position, 0.0f));
-#else
+#elif FRACTAL_TYPE == 2
     return computeNormalMandelbulb(fractal, criticalPoint.xyz, position);
+#else
+    return computeNormalWeierbulb(fractal, criticalPoint.xyz, position);
 #endif
 }
 
