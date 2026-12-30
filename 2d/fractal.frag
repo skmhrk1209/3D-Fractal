@@ -116,7 +116,7 @@ vec2 cSqrt(vec2 c) {
 
 // ---------------- fractals ---------------- //
 
-// Reference: Yumei Dang et al., "Hypercomplex Iterations, Distance Estimation and Higher Dimensional Fractals", 2002
+// Reference: Yumei Dang et al., "Hypercomplex Iterations: Distance Estimation and Higher Dimensional Fractals", 2002
 float sdfJulia(Fractal fractal, vec2 w, vec2 c) {
     vec2 dw = vec2(1.0f, 0.0f);
     vec2 dc = vec2(0.0f, 0.0f);
@@ -141,7 +141,7 @@ float sdfJulia(Fractal fractal, vec2 w, vec2 c) {
     return rDiv(r == 0.0f ? r : r * log(r), length(dw) * 2.0f);
 }
 
-// Reference: Yumei Dang et al., "Hypercomplex Iterations, Distance Estimation and Higher Dimensional Fractals", 2002
+// Reference: Yumei Dang et al., "Hypercomplex Iterations: Distance Estimation and Higher Dimensional Fractals", 2002
 float sdfMandelbrot(Fractal fractal, vec2 w, vec2 c) {
     vec2 dw = vec2(0.0f, 0.0f);
     vec2 dc = vec2(1.0f, 0.0f);

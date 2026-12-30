@@ -11,7 +11,7 @@ precision highp sampler2D;
 
 // 0: the derivative is a trinion, and its length is taken at the end
 // 1: the derivative is a real number, and the length is taken at every step
-// Reference: Vinicius da Silva et al., "Real-time rendering of complex fractals", 2021
+// Reference: Vinicius da Silva et al., "Real-Time Rendering of Complex Fractals", 2021
 #ifndef MANDELBULB_SDF_TYPE
 #define MANDELBULB_SDF_TYPE 1
 #endif
@@ -525,7 +525,7 @@ DualQuaternion qNormalize(DualQuaternion dq) { return qDiv(dq, qLength(dq)); }
 
 // ---------------- fractals ---------------- //
 
-// Reference: Yumei Dang et al., "Hypercomplex Iterations, Distance Estimation and Higher Dimensional Fractals", 2002
+// Reference: Yumei Dang et al., "Hypercomplex Iterations: Distance Estimation and Higher Dimensional Fractals", 2002
 float sdfJulia(Fractal fractal, vec4 w, vec4 c) {
     vec4 dw = vec4(1.0f, 0.0f, 0.0f, 0.0f);
     vec4 dc = vec4(0.0f, 0.0f, 0.0f, 0.0f);
@@ -547,7 +547,7 @@ float sdfJulia(Fractal fractal, vec4 w, vec4 c) {
     return rDiv(r == 0.0f ? r : r * log(r), length(dw) * 2.0f);
 }
 
-// Reference: Yumei Dang et al., "Hypercomplex Iterations, Distance Estimation and Higher Dimensional Fractals", 2002
+// Reference: Yumei Dang et al., "Hypercomplex Iterations: Distance Estimation and Higher Dimensional Fractals", 2002
 float sdfMandelbrot(Fractal fractal, vec4 w, vec4 c) {
     vec4 dw = vec4(0.0f, 0.0f, 0.0f, 0.0f);
     vec4 dc = vec4(1.0f, 0.0f, 0.0f, 0.0f);
@@ -571,7 +571,7 @@ float sdfMandelbrot(Fractal fractal, vec4 w, vec4 c) {
 
 #if MANDELBULB_SDF_TYPE == 0
 // Reference: Inigo Quilez, https://www.shadertoy.com/view/ltfSWn, 2013
-// Reference: Vinicius da Silva et al., "Real-time rendering of complex fractals", 2021
+// Reference: Vinicius da Silva et al., "Real-Time Rendering of Complex Fractals", 2021
 float sdfMandelbulb(Fractal fractal, vec3 w, vec3 c) {
     vec3 dw = vec3(0.0f, 0.0f, 0.0f);
     vec3 dc = vec3(1.0f, 0.0f, 0.0f);
@@ -595,7 +595,7 @@ float sdfMandelbulb(Fractal fractal, vec3 w, vec3 c) {
 }
 #elif MANDELBULB_SDF_TYPE == 1
 // Reference: Inigo Quilez, https://www.shadertoy.com/view/ltfSWn, 2013
-// Reference: Vinicius da Silva et al., "Real-time rendering of complex fractals", 2021
+// Reference: Vinicius da Silva et al., "Real-Time Rendering of Complex Fractals", 2021
 float sdfMandelbulb(Fractal fractal, vec3 w, vec3 c) {
     float dw = 0.0f;
     float dc = 1.0f;
@@ -928,7 +928,7 @@ uint reverseBits(uint x) {
 
 float convertToUnitInterval(uint bits) { return float(bits >> 8u) / 16777216.0f; }
 
-// Reference: Brent Burley, "Practical Hash-based Owen Scrambling", 2020
+// Reference: Brent Burley, "Practical Hash-Based Owen Scrambling", 2020
 uint permuteLaineKarras(uint x, uint seed) {
     x += seed;
     x ^= x * 0x6c50b47cu;
@@ -938,13 +938,13 @@ uint permuteLaineKarras(uint x, uint seed) {
     return x;
 }
 
-// Reference: Brent Burley, "Practical Hash-based Owen Scrambling", 2020
+// Reference: Brent Burley, "Practical Hash-Based Owen Scrambling", 2020
 uint scrambleOwen(uint x, uint seed) { return reverseBits(permuteLaineKarras(reverseBits(x), seed)); }
 
-// Reference: Brent Burley, "Practical Hash-based Owen Scrambling", 2020
+// Reference: Brent Burley, "Practical Hash-Based Owen Scrambling", 2020
 uint getSobolPoint1D(uint index) { return reverseBits(index); }
 
-// Reference: Brent Burley, "Practical Hash-based Owen Scrambling", 2020
+// Reference: Brent Burley, "Practical Hash-Based Owen Scrambling", 2020
 uvec2 getSobolPoint2D(uint index) {
     uvec2 point = uvec2(getSobolPoint1D(index), 0u);
     for (uint directionNumber = 0x80000000u; index != 0u; index >>= 1u, directionNumber ^= directionNumber >> 1u) {
@@ -959,7 +959,7 @@ SobolSampler seedSobolSampler(vec2 fragCoord, uint frame) {
     return SobolSampler(seed, frame, 0u);
 }
 
-// Reference: Brent Burley, "Practical Hash-based Owen Scrambling", 2020
+// Reference: Brent Burley, "Practical Hash-Based Owen Scrambling", 2020
 float sample1D(inout SobolSampler sampler) {
     uint seed = hash(sampler.seed + sampler.dimension);
     uint seedX = hash(seed + 1u);
@@ -971,7 +971,7 @@ float sample1D(inout SobolSampler sampler) {
     return random1D;
 }
 
-// Reference: Brent Burley, "Practical Hash-based Owen Scrambling", 2020
+// Reference: Brent Burley, "Practical Hash-Based Owen Scrambling", 2020
 vec2 sample2D(inout SobolSampler sampler) {
     uint seed = hash(sampler.seed + sampler.dimension);
     uint seedX = hash(seed + 1u);
