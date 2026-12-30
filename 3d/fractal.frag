@@ -429,13 +429,23 @@ Elliptic eAdd(Elliptic e1, Elliptic e2) {
 // P(nz) = P(z + z + ... + z)
 // P(0) = (0, 1, 0)
 Elliptic eMul(Elliptic e, int n) {
-    Elliptic en = Elliptic(vec2(0.0f, 0.0f), vec2(1.0f, 0.0f), vec2(0.0f, 0.0f));
+    vec2 X = vec2(0.0f, 0.0f);
+    vec2 Y = vec2(1.0f, 0.0f);
+    vec2 Z = vec2(0.0f, 0.0f);
+    Elliptic en = Elliptic(X, Y, Z);
+    bool isZero = true;
     if (n < 0)
         e = eNeg(e);
     for (uint i = uint(abs(n)); i > 0u; i /= 2u) {
-        if (i % 2u == 1u)
-            en = eAdd(en, e);
-        e = eAdd(e, e);
+        if (i % 2u == 1u) {
+            if (isZero)
+                en = e;
+            else
+                en = eAdd(en, e);
+            isZero = false;
+        }
+        if (i > 1u)
+            e = eAdd(e, e);
     }
     return en;
 }
@@ -443,8 +453,12 @@ Elliptic eMul(Elliptic e, int n) {
 // P(λz) = P(mz + n(ωz))
 // P(ωz) = (ω℘(z), ℘'(z))
 Elliptic eMul(Elliptic e, int m, int n) {
+    if (n == 0)
+        return eMul(e, m);
     vec2 w = vec2(-0.5f, rSqrt(3.0f) * 0.5f);
     Elliptic ew = Elliptic(cMul(w, e.X), e.Y, e.Z);
+    if (m == 0)
+        return eMul(ew, n);
     return eAdd(eMul(e, m), eMul(ew, n));
 }
 
@@ -842,12 +856,19 @@ DualElliptic eMul(DualElliptic de, int n) {
     DualComplex dY = DualComplex(vec2(1.0f, 0.0f), vec2(0.0f, 0.0f));
     DualComplex dZ = DualComplex(vec2(0.0f, 0.0f), vec2(0.0f, 0.0f));
     DualElliptic den = DualElliptic(dX, dY, dZ);
+    bool isZero = true;
     if (n < 0)
         de = eNeg(de);
     for (uint i = uint(abs(n)); i > 0u; i /= 2u) {
-        if (i % 2u == 1u)
-            den = eAdd(den, de);
-        de = eAdd(de, de);
+        if (i % 2u == 1u) {
+            if (isZero)
+                den = de;
+            else
+                den = eAdd(den, de);
+            isZero = false;
+        }
+        if (i > 1u)
+            de = eAdd(de, de);
     }
     return den;
 }
@@ -855,8 +876,12 @@ DualElliptic eMul(DualElliptic de, int n) {
 // P(λz) = P(mz + n(ωz))
 // P(ωz) = (ω℘(z), ℘'(z))
 DualElliptic eMul(DualElliptic de, int m, int n) {
+    if (n == 0)
+        return eMul(de, m);
     DualComplex dw = DualComplex(vec2(-0.5f, rSqrt(3.0f) * 0.5f), vec2(0.0f, 0.0f));
     DualElliptic dew = DualElliptic(cMul(dw, de.dX), de.dY, de.dZ);
+    if (m == 0)
+        return eMul(dew, n);
     return eAdd(eMul(de, m), eMul(dew, n));
 }
 
