@@ -570,6 +570,8 @@ float sdfMandelbrot(Fractal fractal, vec4 w, vec4 c) {
 }
 
 #if MANDELBULB_SDF_TYPE == 0
+// Reference: Inigo Quilez, https://www.shadertoy.com/view/ltfSWn, 2013
+// Reference: Vinicius da Silva et al., "Real-time rendering of complex fractals", 2021
 float sdfMandelbulb(Fractal fractal, vec3 w, vec3 c) {
     vec3 dw = vec3(0.0f, 0.0f, 0.0f);
     vec3 dc = vec3(1.0f, 0.0f, 0.0f);
@@ -592,6 +594,8 @@ float sdfMandelbulb(Fractal fractal, vec3 w, vec3 c) {
     return rDiv(r == 0.0f ? r : r * log(r), length(dw) * 2.0f);
 }
 #elif MANDELBULB_SDF_TYPE == 1
+// Reference: Inigo Quilez, https://www.shadertoy.com/view/ltfSWn, 2013
+// Reference: Vinicius da Silva et al., "Real-time rendering of complex fractals", 2021
 float sdfMandelbulb(Fractal fractal, vec3 w, vec3 c) {
     float dw = 0.0f;
     float dc = 1.0f;
@@ -857,7 +861,7 @@ float computeOcclusionApprox(Scene scene, Config config, SceneIntersection scene
 }
 
 // Reference: Daniel Wright, "Dynamic Occlusion with Signed Distance Fields", 2015
-// Reference: Inigo Quilez, https://iquilezles.org/articles/rmshadows
+// Reference: Inigo Quilez, https://iquilezles.org/articles/rmshadows, 2010
 float computeOcclusion(uint tracingType, Scene scene, Config config, SceneIntersection sceneIntersection,
                        vec3 coneDirection, float distanceOffset, float coneAngularRadius, float convergenceTolerance,
                        inout uint maxNumIterations) {
@@ -872,7 +876,7 @@ float computeOcclusion(uint tracingType, Scene scene, Config config, SceneInters
 }
 
 // Reference: Daniel Wright, "Dynamic Occlusion with Signed Distance Fields", 2015
-// Reference: Inigo Quilez, https://iquilezles.org/articles/rmshadows
+// Reference: Inigo Quilez, https://iquilezles.org/articles/rmshadows, 2010
 float computeShadow(Scene scene, Config config, SceneIntersection sceneIntersection, float convergenceTolerance,
                     inout uint maxNumIterations) {
     vec3 lightDirection = rNormalize(-scene.directionalLight.direction);
