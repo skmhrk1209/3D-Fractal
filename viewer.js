@@ -3,7 +3,7 @@
 // ---------------- fractals ---------------- //
 
 // NOTE: In the order of FRACTAL_TYPE of the shaders.
-export const FRACTAL_TYPES = ["julia", "mandelbrot", "mandelbulb"];
+export const FRACTAL_TYPES = ["julia", "mandelbrot", "mandelbulb", "weierbulb"];
 
 // Reference: Inigo Quilez, https://www.shadertoy.com/view/MsfGRr
 const JULIA_CONSTANT = {
@@ -106,6 +106,7 @@ export class Program {
             [gl.FLOAT_VEC2]: (location, value) => gl.uniform2fv(location, value.flat()),
             [gl.FLOAT_VEC3]: (location, value) => gl.uniform3fv(location, value.flat()),
             [gl.FLOAT_VEC4]: (location, value) => gl.uniform4fv(location, value.flat()),
+            [gl.INT_VEC2]: (location, value) => gl.uniform2iv(location, value.flat()),
             [gl.FLOAT_MAT4]: (location, value) => gl.uniformMatrix4fv(location, false, value.flat()),
         };
         const numUniforms = gl.getProgramParameter(this.program, gl.ACTIVE_UNIFORMS);
