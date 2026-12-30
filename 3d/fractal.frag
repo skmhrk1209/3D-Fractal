@@ -11,7 +11,7 @@ precision highp sampler2D;
 
 // 0: the derivative is a trinion, and its length is taken at the end
 // 1: the derivative is a real number, and the length is taken at every step
-// Reference: Vinicius da Silva et al., "Real-time rendering of complex fractals", 2021
+// Reference: Vinicius da Silva et al., "Real-Time Rendering of Complex Fractals", 2021
 #ifndef MANDELBULB_SDF_TYPE
 #define MANDELBULB_SDF_TYPE 1
 #endif
@@ -105,7 +105,7 @@ struct Scene {
 struct SceneIntersection {
     vec3 position;
     vec3 normal;
-    uint objectIndex; // 0: nothing, 1: ground object, 2: fractal object
+    int objectIndex; // -1: nothing, 0: ground object, 1: fractal object
 };
 
 // ---------------- path tracer ---------------- //
@@ -188,72 +188,75 @@ layout(location = 1) out vec4 oFragColor;
 
 // ================ functions ================ //
 
-// ---------------- utilities ---------------- //
+// ---------------- real ---------------- //
 
 const float pi = radians(180.0f);
-const float epsilon = 1.0f / float(1 << 24);
+const float epsilon = exp2(-63.0f);
 
-float power(float x, uint n) {
-    float xp = 1.0f;
+// 0⁰ = 1
+// NOTE: Use the uint version only if r can be negative.
+float rPow(float r, float n) { return n == 0.0f ? 1.0f : pow(r, n); }
+float rPow(float r, uint n) {
+    float p = 1.0f;
     for (uint i = 0u; i < n; ++i) {
-        xp *= x;
+        p *= r;
     }
-    return xp;
+    return p;
 }
 
-float safeDiv(float y, float x) { return y == 0.0f ? y : y / x; }
+// 0 / 0 = 0
+// NOTE: Use / unless 0 / 0 is possible.
+float rDiv(float r1, float r2) { return r1 == 0.0f ? r1 : r1 / r2; }
+vec2 rDiv(vec2 r1, float r2) { return mix(r1 / r2, r1, equal(r1, vec2(0.0f))); }
+vec3 rDiv(vec3 r1, float r2) { return mix(r1 / r2, r1, equal(r1, vec3(0.0f))); }
+vec4 rDiv(vec4 r1, float r2) { return mix(r1 / r2, r1, equal(r1, vec4(0.0f))); }
 
-vec3 safeDiv(vec3 y, float x) { return mix(y / x, y, equal(y, vec3(0.0f))); }
+float rSqrt(float r) { return sqrt(max(r, 0.0f)); }
 
-float safeSqrt(float x) { return sqrt(max(x, 0.0f)); }
+// atan(0, 0) = 0
+float rACos(float r) { return acos(clamp(r, -1.0f, 1.0f)); }
+float rASin(float r) { return asin(clamp(r, -1.0f, 1.0f)); }
+float rATan(float r1, float r2) { return r2 == 0.0f && r1 == 0.0f ? 0.0f : atan(r1, r2); }
 
-float safeACos(float x) { return acos(clamp(x, -1.0f, 1.0f)); }
+// 0 / 0 = 0
+vec2 rNormalize(vec2 r) { return rDiv(r, length(r)); }
+vec3 rNormalize(vec3 r) { return rDiv(r, length(r)); }
+vec4 rNormalize(vec4 r) { return rDiv(r, length(r)); }
 
-float safeASin(float x) { return asin(clamp(x, -1.0f, 1.0f)); }
+// ---------------- complex ---------------- //
 
-float safeATan(float y, float x) { return x == 0.0f && y == 0.0f ? 0.0f : atan(y, x); }
+vec2 cMul(vec2 c1, vec2 c2) { return vec2(c1.x * c2.x - c1.y * c2.y, c1.x * c2.y + c1.y * c2.x); }
 
-vec3 safeNormalize(vec3 v) { return safeDiv(v, length(v)); }
-
-// ---------------- primitives ---------------- //
-
-float sdfSphere(Sphere sphere, vec3 position) { return length(position - sphere.position) - sphere.radius; }
-
-Intersection intersectSphere(Sphere sphere, Line line) {
-    vec3 difference = line.position - sphere.position;
-    float a = dot(line.direction, line.direction);
-    float b = 2.0f * dot(difference, line.direction);
-    float c = dot(difference, difference) - power(sphere.radius, 2u);
-    float d = power(b, 2u) - 4.0f * a * c;
-    float t = (-b - sqrt(d)) / (2.0f * a);
-    vec3 position = line.position + t * line.direction;
-    bool intersected = d >= 0.0f;
-    return Intersection(position, intersected);
+vec2 cPow(vec2 c, uint n) {
+    vec2 p = vec2(1.0f, 0.0f);
+    for (uint i = 0u; i < n; ++i) {
+        p = cMul(p, c);
+    }
+    return p;
 }
 
-Intersection intersectPlane(Plane plane, Line line) {
-    float a = dot(plane.normal, line.direction);
-    float t = dot(plane.normal, plane.position - line.position) / a;
-    vec3 position = line.position + t * line.direction;
-    bool intersected = a < 0.0f && t > 0.0f;
-    return Intersection(position, intersected);
+vec2 cConj(vec2 c) { return vec2(c.x, -c.y); }
+vec2 cInv(vec2 c) { return rDiv(cConj(c), dot(c, c)); }
+
+vec2 cDiv(vec2 c1, vec2 c2) { return cMul(c1, cInv(c2)); }
+
+vec2 cSqrt(vec2 c) {
+    float a = rSqrt((length(c) + abs(c.x)) / 2.0f);
+    float b = rDiv(c.y, a * 2.0f);
+    return c.x >= 0.0f ? vec2(a, b) : c.y >= 0.0f ? vec2(b, a) : vec2(-b, -a);
 }
 
 // ---------------- trinion ---------------- //
-
-vec3 tAdd(vec3 t1, vec3 t2) { return t1 + t2; }
-
-vec3 tSub(vec3 t1, vec3 t2) { return t1 - t2; }
 
 vec3 tMul(vec3 t1, vec3 t2) {
     float r1 = length(t1);
     float r2 = length(t2);
 
-    float a1 = safeASin(safeDiv(t1.z, r1));
-    float a2 = safeASin(safeDiv(t2.z, r2));
+    float a1 = rATan(t1.z, length(t1.xy));
+    float a2 = rATan(t2.z, length(t2.xy));
 
-    float b1 = safeATan(t1.y, t1.x);
-    float b2 = safeATan(t2.y, t2.x);
+    float b1 = rATan(t1.y, t1.x);
+    float b2 = rATan(t2.y, t2.x);
 
     float r = r1 * r2;
     float a = a1 + a2;
@@ -266,12 +269,12 @@ vec3 tMul(vec3 t1, vec3 t2) {
     return vec3(x, y, z);
 }
 
-vec3 tPower(vec3 t, uint n) {
+vec3 tPow(vec3 t, uint n) {
     float r = length(t);
-    float a = safeASin(safeDiv(t.z, r));
-    float b = safeATan(t.y, t.x);
+    float a = rATan(t.z, length(t.xy));
+    float b = rATan(t.y, t.x);
 
-    r = power(r, n);
+    r = rPow(r, float(n));
     a = a * float(n);
     b = b * float(n);
 
@@ -284,224 +287,334 @@ vec3 tPower(vec3 t, uint n) {
 
 // ---------------- quaternion ---------------- //
 
-vec4 qAdd(vec4 q1, vec4 q2) { return q1 + q2; }
-
-vec4 qSub(vec4 q1, vec4 q2) { return q1 - q2; }
-
 vec4 qMul(vec4 q1, vec4 q2) {
-    return vec4(q1.x * q2.x - dot(q1.yzw, q2.yzw), q2.x * q1.yzw + q1.x * q2.yzw + cross(q1.yzw, q2.yzw));
+    return vec4(q1.x * q2.x - dot(q1.yzw, q2.yzw), q1.yzw * q2.x + q2.yzw * q1.x + cross(q1.yzw, q2.yzw));
 }
 
-vec4 qPower(vec4 q, uint n) {
-    vec4 qp = vec4(1.0f, vec3(0.0f));
+vec4 qPow(vec4 q, uint n) {
+    vec4 p = vec4(1.0f, vec3(0.0f));
     for (uint i = 0u; i < n; ++i) {
-        qp = qMul(qp, q);
+        p = qMul(p, q);
     }
-    return qp;
+    return p;
 }
 
-// ---------------- dual ---------------- //
+vec4 qConj(vec4 q) { return vec4(q.x, -q.yzw); }
+vec4 qInv(vec4 q) { return rDiv(qConj(q), dot(q, q)); }
 
-struct Dual {
+vec4 qDiv(vec4 q1, vec4 q2) { return qMul(q1, qInv(q2)); }
+
+vec4 qSqrt(vec4 q) {
+    float r = length(q.yzw);
+    vec2 s = cSqrt(vec2(q.x, r));
+    vec3 v = r == 0.0f ? vec3(1.0f, 0.0f, 0.0f) : q.yzw / r;
+    return vec4(s.x, v * s.y);
+}
+
+// ---------------- dual real ---------------- //
+
+struct DualReal {
     float r;
     float d;
 };
 
-Dual dAdd(Dual d1, Dual d2) { return Dual(d1.r + d2.r, d1.d + d2.d); }
+DualReal rAdd(DualReal dr1, DualReal dr2) { return DualReal(dr1.r + dr2.r, dr1.d + dr2.d); }
 
-Dual dSub(Dual d1, Dual d2) { return Dual(d1.r - d2.r, d1.d - d2.d); }
+DualReal rSub(DualReal dr1, DualReal dr2) { return DualReal(dr1.r - dr2.r, dr1.d - dr2.d); }
 
-Dual dMul(Dual d1, Dual d2) { return Dual(d1.r * d2.r, d1.d * d2.r + d1.r * d2.d); }
+DualReal rMul(DualReal dr1, DualReal dr2) { return DualReal(dr1.r * dr2.r, dr1.d * dr2.r + dr1.r * dr2.d); }
 
-Dual dDiv(Dual d1, Dual d2) { return Dual(d1.r / d2.r, (d1.d * d2.r - d1.r * d2.d) / (d2.r * d2.r)); }
-
-Dual dPower(Dual d, uint n) { return Dual(power(d.r, n), d.d * float(n) * power(d.r, n - 1u)); }
-
-Dual dSqrt(Dual d) { return Dual(sqrt(d.r), d.d * 0.5f / sqrt(d.r)); }
-
-Dual dCos(Dual d) { return Dual(cos(d.r), d.d * -sin(d.r)); }
-
-Dual dSin(Dual d) { return Dual(sin(d.r), d.d * cos(d.r)); }
-
-Dual dTan(Dual d) { return Dual(tan(d.r), d.d / power(cos(d.r), 2u)); }
-
-Dual dACos(Dual d) { return Dual(acos(d.r), d.d / -sqrt(1.0f - power(d.r, 2u))); }
-
-Dual dASin(Dual d) { return Dual(asin(d.r), d.d / sqrt(1.0f - power(d.r, 2u))); }
-
-Dual dATan(Dual d1, Dual d2) {
-    return Dual(atan(d1.r, d2.r), (d1.d * d2.r - d1.r * d2.d) / (d1.r * d1.r + d2.r * d2.r));
+DualReal rPow(DualReal dr, float n) {
+    float p = n < 1.0f ? 1.0f / max(rPow(dr.r, 1.0f - n), epsilon) : rPow(dr.r, n - 1.0f);
+    return DualReal(rPow(dr.r, n), dr.d * n * p);
+}
+DualReal rPow(DualReal dr, uint n) {
+    DualReal dp = DualReal(1.0f, 0.0f);
+    for (uint i = 0u; i < n; ++i) {
+        dp = rMul(dp, dr);
+    }
+    return dp;
 }
 
-Dual dSafeDiv(Dual d1, Dual d2) { return Dual(safeDiv(d1.r, d2.r), safeDiv(d1.d * d2.r - d1.r * d2.d, d2.r * d2.r)); }
-
-Dual dSafeSqrt(Dual d) { return Dual(safeSqrt(d.r), d.d * 0.5f / max(safeSqrt(d.r), epsilon)); }
-
-Dual dSafeACos(Dual d) { return Dual(safeACos(d.r), d.d / -max(safeSqrt(1.0f - power(d.r, 2u)), epsilon)); }
-
-Dual dSafeASin(Dual d) { return Dual(safeASin(d.r), d.d / max(safeSqrt(1.0f - power(d.r, 2u)), epsilon)); }
-
-Dual dSafeATan(Dual d1, Dual d2) {
-    return Dual(safeATan(d1.r, d2.r), safeDiv(d1.d * d2.r - d1.r * d2.d, d1.r * d1.r + d2.r * d2.r));
+DualReal rDiv(DualReal dr1, DualReal dr2) {
+    return DualReal(rDiv(dr1.r, dr2.r), rDiv(dr1.d * dr2.r - dr1.r * dr2.d, dr2.r * dr2.r));
 }
+
+DualReal rNeg(DualReal dr) { return DualReal(-dr.r, -dr.d); }
+
+DualReal rSqrt(DualReal dr) { return DualReal(rSqrt(dr.r), dr.d / max(rSqrt(dr.r), epsilon) / 2.0f); }
+
+DualReal rCos(DualReal dr) { return DualReal(cos(dr.r), dr.d * -sin(dr.r)); }
+DualReal rSin(DualReal dr) { return DualReal(sin(dr.r), dr.d * cos(dr.r)); }
+DualReal rTan(DualReal dr) { return DualReal(tan(dr.r), rDiv(dr.d, rPow(cos(dr.r), 2u))); }
+
+DualReal rACos(DualReal dr) { return DualReal(rACos(dr.r), dr.d / -max(rSqrt(1.0f - rPow(dr.r, 2u)), epsilon)); }
+DualReal rASin(DualReal dr) { return DualReal(rASin(dr.r), dr.d / max(rSqrt(1.0f - rPow(dr.r, 2u)), epsilon)); }
+DualReal rATan(DualReal dr1, DualReal dr2) {
+    return DualReal(rATan(dr1.r, dr2.r), rDiv(dr1.d * dr2.r - dr1.r * dr2.d, dr1.r * dr1.r + dr2.r * dr2.r));
+}
+
+// ---------------- dual complex ---------------- //
+
+struct DualComplex {
+    vec2 r;
+    vec2 d;
+};
+
+DualComplex cAdd(DualComplex dc1, DualComplex dc2) { return DualComplex(dc1.r + dc2.r, dc1.d + dc2.d); }
+
+DualComplex cSub(DualComplex dc1, DualComplex dc2) { return DualComplex(dc1.r - dc2.r, dc1.d - dc2.d); }
+
+DualReal cDot(DualComplex dc1, DualComplex dc2) {
+    return DualReal(dot(dc1.r, dc2.r), dot(dc1.d, dc2.r) + dot(dc1.r, dc2.d));
+}
+DualReal cLength(DualComplex dc) { return rSqrt(cDot(dc, dc)); }
+
+DualComplex cMul(DualComplex dc1, DualComplex dc2) {
+    return DualComplex(cMul(dc1.r, dc2.r), cMul(dc1.d, dc2.r) + cMul(dc1.r, dc2.d));
+}
+DualComplex cMul(DualComplex dc, DualReal dr) { return DualComplex(dc.r * dr.r, dc.d * dr.r + dc.r * dr.d); }
+
+DualComplex cPow(DualComplex dc, uint n) {
+    DualComplex dp = DualComplex(vec2(1.0f, 0.0f), vec2(0.0f, 0.0f));
+    for (uint i = 0u; i < n; ++i) {
+        dp = cMul(dp, dc);
+    }
+    return dp;
+}
+
+DualComplex cDiv(DualComplex dc, DualReal dr) {
+    return DualComplex(rDiv(dc.r, dr.r), rDiv(dc.d * dr.r - dc.r * dr.d, dr.r * dr.r));
+}
+
+DualComplex cConj(DualComplex dc) { return DualComplex(cConj(dc.r), cConj(dc.d)); }
+DualComplex cInv(DualComplex dc) { return DualComplex(cInv(dc.r), -cMul(cMul(cInv(dc.r), dc.d), cInv(dc.r))); }
+
+DualComplex cDiv(DualComplex dc1, DualComplex dc2) { return cMul(dc1, cInv(dc2)); }
+
+DualComplex cNeg(DualComplex dc) { return DualComplex(-dc.r, -dc.d); }
+
+DualComplex cSqrt(DualComplex dc) {
+    vec2 s = cSqrt(dc.r);
+    return DualComplex(s, cDiv(dc.d, s * 2.0f));
+}
+
+DualComplex cNormalize(DualComplex dc) { return cDiv(dc, cLength(dc)); }
 
 // ---------------- dual trinion ---------------- //
 
-struct DualT {
+struct DualTrinion {
     vec3 r;
     vec3 d;
 };
 
-DualT dtAdd(DualT dt1, DualT dt2) { return DualT(tAdd(dt1.r, dt2.r), tAdd(dt1.d, dt2.d)); }
+DualTrinion tAdd(DualTrinion dt1, DualTrinion dt2) { return DualTrinion(dt1.r + dt2.r, dt1.d + dt2.d); }
 
-DualT dtSub(DualT dt1, DualT dt2) { return DualT(tSub(dt1.r, dt2.r), tSub(dt1.d, dt2.d)); }
+DualTrinion tSub(DualTrinion dt1, DualTrinion dt2) { return DualTrinion(dt1.r - dt2.r, dt1.d - dt2.d); }
 
-DualT dtMul(DualT dt1, DualT dt2) {
-    Dual dx1 = Dual(dt1.r.x, dt1.d.x);
-    Dual dy1 = Dual(dt1.r.y, dt1.d.y);
-    Dual dz1 = Dual(dt1.r.z, dt1.d.z);
+DualReal tDot(DualTrinion dt1, DualTrinion dt2) {
+    return DualReal(dot(dt1.r, dt2.r), dot(dt1.d, dt2.r) + dot(dt1.r, dt2.d));
+}
+DualReal tLength(DualTrinion dt) { return rSqrt(tDot(dt, dt)); }
 
-    Dual dx2 = Dual(dt2.r.x, dt2.d.x);
-    Dual dy2 = Dual(dt2.r.y, dt2.d.y);
-    Dual dz2 = Dual(dt2.r.z, dt2.d.z);
+DualTrinion tMul(DualTrinion dt1, DualTrinion dt2) {
+    DualReal dx1 = DualReal(dt1.r.x, dt1.d.x);
+    DualReal dy1 = DualReal(dt1.r.y, dt1.d.y);
+    DualReal dz1 = DualReal(dt1.r.z, dt1.d.z);
 
-    Dual dr1 = dSafeSqrt(dAdd(dPower(dx1, 2u), dAdd(dPower(dy1, 2u), dPower(dz1, 2u))));
-    Dual dr2 = dSafeSqrt(dAdd(dPower(dx2, 2u), dAdd(dPower(dy2, 2u), dPower(dz2, 2u))));
+    DualReal dx2 = DualReal(dt2.r.x, dt2.d.x);
+    DualReal dy2 = DualReal(dt2.r.y, dt2.d.y);
+    DualReal dz2 = DualReal(dt2.r.z, dt2.d.z);
 
-    Dual da1 = dSafeASin(dSafeDiv(dz1, dr1));
-    Dual da2 = dSafeASin(dSafeDiv(dz2, dr2));
+    DualReal dr1 = tLength(dt1);
+    DualReal dr2 = tLength(dt2);
 
-    Dual db1 = dSafeATan(dy1, dx1);
-    Dual db2 = dSafeATan(dy2, dx2);
+    DualReal da1 = rATan(dz1, cLength(DualComplex(dt1.r.xy, dt1.d.xy)));
+    DualReal da2 = rATan(dz2, cLength(DualComplex(dt2.r.xy, dt2.d.xy)));
 
-    Dual dr = dMul(dr1, dr2);
-    Dual da = dAdd(da1, da2);
-    Dual db = dAdd(db1, db2);
+    DualReal db1 = rATan(dy1, dx1);
+    DualReal db2 = rATan(dy2, dx2);
 
-    Dual dx = dMul(dr, dMul(dCos(da), dCos(db)));
-    Dual dy = dMul(dr, dMul(dCos(da), dSin(db)));
-    Dual dz = dMul(dr, dSin(da));
+    DualReal dr = rMul(dr1, dr2);
+    DualReal da = rAdd(da1, da2);
+    DualReal db = rAdd(db1, db2);
 
-    return DualT(vec3(dx.r, dy.r, dz.r), vec3(dx.d, dy.d, dz.d));
+    DualReal dx = rMul(rMul(dr, rCos(da)), rCos(db));
+    DualReal dy = rMul(rMul(dr, rCos(da)), rSin(db));
+    DualReal dz = rMul(dr, rSin(da));
+
+    return DualTrinion(vec3(dx.r, dy.r, dz.r), vec3(dx.d, dy.d, dz.d));
 }
 
-DualT dtPower(DualT dt, uint n) {
-    Dual dx = Dual(dt.r.x, dt.d.x);
-    Dual dy = Dual(dt.r.y, dt.d.y);
-    Dual dz = Dual(dt.r.z, dt.d.z);
+DualTrinion tMul(DualTrinion dt, DualReal dr) { return DualTrinion(dt.r * dr.r, dt.d * dr.r + dt.r * dr.d); }
 
-    Dual dr = dSafeSqrt(dAdd(dPower(dx, 2u), dAdd(dPower(dy, 2u), dPower(dz, 2u))));
-    Dual da = dSafeASin(dSafeDiv(dz, dr));
-    Dual db = dSafeATan(dy, dx);
+DualTrinion tPow(DualTrinion dt, uint n) {
+    DualReal dx = DualReal(dt.r.x, dt.d.x);
+    DualReal dy = DualReal(dt.r.y, dt.d.y);
+    DualReal dz = DualReal(dt.r.z, dt.d.z);
 
-    dr = dPower(dr, n);
-    da = dMul(da, Dual(float(n), 0.0f));
-    db = dMul(db, Dual(float(n), 0.0f));
+    DualReal dr = tLength(dt);
+    DualReal da = rATan(dz, cLength(DualComplex(dt.r.xy, dt.d.xy)));
+    DualReal db = rATan(dy, dx);
 
-    dx = dMul(dr, dMul(dCos(da), dCos(db)));
-    dy = dMul(dr, dMul(dCos(da), dSin(db)));
-    dz = dMul(dr, dSin(da));
+    dr = rPow(dr, float(n));
+    da = rMul(da, DualReal(float(n), 0.0f));
+    db = rMul(db, DualReal(float(n), 0.0f));
 
-    return DualT(vec3(dx.r, dy.r, dz.r), vec3(dx.d, dy.d, dz.d));
+    dx = rMul(rMul(dr, rCos(da)), rCos(db));
+    dy = rMul(rMul(dr, rCos(da)), rSin(db));
+    dz = rMul(dr, rSin(da));
+
+    return DualTrinion(vec3(dx.r, dy.r, dz.r), vec3(dx.d, dy.d, dz.d));
 }
+
+DualTrinion tDiv(DualTrinion dt, DualReal dr) {
+    return DualTrinion(rDiv(dt.r, dr.r), rDiv(dt.d * dr.r - dt.r * dr.d, dr.r * dr.r));
+}
+
+DualTrinion tNeg(DualTrinion dt) { return DualTrinion(-dt.r, -dt.d); }
+
+DualTrinion tNormalize(DualTrinion dt) { return tDiv(dt, tLength(dt)); }
 
 // ---------------- dual quaternion ---------------- //
 
-struct DualQ {
+struct DualQuaternion {
     vec4 r;
     vec4 d;
 };
 
-DualQ dqAdd(DualQ dq1, DualQ dq2) { return DualQ(qAdd(dq1.r, dq2.r), qAdd(dq1.d, dq2.d)); }
+DualQuaternion qAdd(DualQuaternion dq1, DualQuaternion dq2) { return DualQuaternion(dq1.r + dq2.r, dq1.d + dq2.d); }
 
-DualQ dqSub(DualQ dq1, DualQ dq2) { return DualQ(qSub(dq1.r, dq2.r), qSub(dq1.d, dq2.d)); }
+DualQuaternion qSub(DualQuaternion dq1, DualQuaternion dq2) { return DualQuaternion(dq1.r - dq2.r, dq1.d - dq2.d); }
 
-DualQ dqMul(DualQ dq1, DualQ dq2) { return DualQ(qMul(dq1.r, dq2.r), qAdd(qMul(dq1.d, dq2.r), qMul(dq1.r, dq2.d))); }
-
-DualQ dqPower(DualQ dq, uint n) {
-    DualQ dqp = DualQ(vec4(1.0f, vec3(0.0f)), vec4(0.0f, vec3(0.0f)));
-    for (uint i = 0u; i < n; ++i) {
-        dqp = dqMul(dqp, dq);
-    }
-    return dqp;
+DualReal qDot(DualQuaternion dq1, DualQuaternion dq2) {
+    return DualReal(dot(dq1.r, dq2.r), dot(dq1.d, dq2.r) + dot(dq1.r, dq2.d));
 }
+DualReal qLength(DualQuaternion dq) { return rSqrt(qDot(dq, dq)); }
+
+DualQuaternion qMul(DualQuaternion dq1, DualQuaternion dq2) {
+    return DualQuaternion(qMul(dq1.r, dq2.r), qMul(dq1.d, dq2.r) + qMul(dq1.r, dq2.d));
+}
+DualQuaternion qMul(DualQuaternion dq, DualReal dr) { return DualQuaternion(dq.r * dr.r, dq.d * dr.r + dq.r * dr.d); }
+
+DualQuaternion qPow(DualQuaternion dq, uint n) {
+    DualQuaternion dp = DualQuaternion(vec4(1.0f, vec3(0.0f)), vec4(0.0f, vec3(0.0f)));
+    for (uint i = 0u; i < n; ++i) {
+        dp = qMul(dp, dq);
+    }
+    return dp;
+}
+
+DualQuaternion qDiv(DualQuaternion dq, DualReal dr) {
+    return DualQuaternion(rDiv(dq.r, dr.r), rDiv(dq.d * dr.r - dq.r * dr.d, dr.r * dr.r));
+}
+
+DualQuaternion qConj(DualQuaternion dq) { return DualQuaternion(qConj(dq.r), qConj(dq.d)); }
+DualQuaternion qInv(DualQuaternion dq) { return DualQuaternion(qInv(dq.r), -qMul(qMul(qInv(dq.r), dq.d), qInv(dq.r))); }
+
+DualQuaternion qDiv(DualQuaternion dq1, DualQuaternion dq2) { return qMul(dq1, qInv(dq2)); }
+
+DualQuaternion qNeg(DualQuaternion dq) { return DualQuaternion(-dq.r, -dq.d); }
+
+DualQuaternion qSqrt(DualQuaternion dq) {
+    vec4 s = qSqrt(dq.r);
+    return DualQuaternion(s, qDiv(dq.d + qMul(qMul(qInv(s), dq.d), qConj(s)), (s + qConj(s)) * 2.0f));
+}
+
+DualQuaternion qNormalize(DualQuaternion dq) { return qDiv(dq, qLength(dq)); }
 
 // ---------------- fractals ---------------- //
 
-// Reference: Yumei Dang et al., "Hypercomplex Iterations, Distance Estimation and Higher Dimensional Fractals", 2002
-float sdfJulia(Fractal fractal, vec4 z, vec4 c) {
-    vec4 dz = vec4(1.0f, 0.0f, 0.0f, 0.0f);
+// Reference: Yumei Dang et al., "Hypercomplex Iterations: Distance Estimation and Higher Dimensional Fractals", 2002
+float sdfJulia(Fractal fractal, vec4 w, vec4 c) {
+    vec4 dw = vec4(1.0f, 0.0f, 0.0f, 0.0f);
     vec4 dc = vec4(0.0f, 0.0f, 0.0f, 0.0f);
 
+    uint p = fractal.power;
+
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        vec4 zp = qPower(z, fractal.power - 1u);
+        vec4 wp = qPow(w, p - 1u);
 
-        z = qAdd(qMul(zp, z), c);
-        dz = qAdd(float(fractal.power) * qMul(zp, dz), dc);
+        w = qMul(wp, w) + c;
+        dw = qMul(wp, dw) * float(p) + dc;
 
-        if (length(z) > fractal.escapeCriterion)
+        if (length(w) > fractal.escapeCriterion)
             break;
     }
 
-    float r = length(z);
-    return safeDiv(r == 0.0f ? r : r * log(r), 2.0f * length(dz));
+    float r = length(w);
+
+    return rDiv(r == 0.0f ? r : r * log(r), length(dw) * 2.0f);
 }
 
-// Reference: Yumei Dang et al., "Hypercomplex Iterations, Distance Estimation and Higher Dimensional Fractals", 2002
-float sdfMandelbrot(Fractal fractal, vec4 z, vec4 c) {
-    vec4 dz = vec4(0.0f, 0.0f, 0.0f, 0.0f);
+// Reference: Yumei Dang et al., "Hypercomplex Iterations: Distance Estimation and Higher Dimensional Fractals", 2002
+float sdfMandelbrot(Fractal fractal, vec4 w, vec4 c) {
+    vec4 dw = vec4(0.0f, 0.0f, 0.0f, 0.0f);
     vec4 dc = vec4(1.0f, 0.0f, 0.0f, 0.0f);
 
+    uint p = fractal.power;
+
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        vec4 zp = qPower(z, fractal.power - 1u);
+        vec4 wp = qPow(w, p - 1u);
 
-        z = qAdd(qMul(zp, z), c);
-        dz = qAdd(float(fractal.power) * qMul(zp, dz), dc);
+        w = qMul(wp, w) + c;
+        dw = qMul(wp, dw) * float(p) + dc;
 
-        if (length(z) > fractal.escapeCriterion)
+        if (length(w) > fractal.escapeCriterion)
             break;
     }
 
-    float r = length(z);
-    return safeDiv(r == 0.0f ? r : r * log(r), 2.0f * length(dz));
+    float r = length(w);
+
+    return rDiv(r == 0.0f ? r : r * log(r), length(dw) * 2.0f);
 }
 
 #if MANDELBULB_SDF_TYPE == 0
-float sdfMandelbulb(Fractal fractal, vec3 z, vec3 c) {
-    vec3 dz = vec3(0.0f, 0.0f, 0.0f);
+// Reference: Inigo Quilez, https://www.shadertoy.com/view/ltfSWn, 2013
+// Reference: Vinicius da Silva et al., "Real-Time Rendering of Complex Fractals", 2021
+float sdfMandelbulb(Fractal fractal, vec3 w, vec3 c) {
+    vec3 dw = vec3(0.0f, 0.0f, 0.0f);
     vec3 dc = vec3(1.0f, 0.0f, 0.0f);
 
+    uint p = fractal.power;
+
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        vec3 zp = tPower(z, fractal.power - 1u);
+        vec3 wp = tPow(w, p - 1u);
 
         // NOTE: The product of trinions does not make the power.
-        z = tAdd(tPower(z, fractal.power), c);
-        dz = tAdd(float(fractal.power) * tMul(zp, dz), dc);
+        w = tPow(w, p) + c;
+        dw = tMul(wp, dw) * float(p) + dc;
 
-        if (length(z) > fractal.escapeCriterion)
+        if (length(w) > fractal.escapeCriterion)
             break;
     }
 
-    float r = length(z);
-    return safeDiv(r == 0.0f ? r : r * log(r), 2.0f * length(dz));
+    float r = length(w);
+
+    return rDiv(r == 0.0f ? r : r * log(r), length(dw) * 2.0f);
 }
 #elif MANDELBULB_SDF_TYPE == 1
-float sdfMandelbulb(Fractal fractal, vec3 z, vec3 c) {
-    float dz = 0.0f;
+// Reference: Inigo Quilez, https://www.shadertoy.com/view/ltfSWn, 2013
+// Reference: Vinicius da Silva et al., "Real-Time Rendering of Complex Fractals", 2021
+float sdfMandelbulb(Fractal fractal, vec3 w, vec3 c) {
+    float dw = 0.0f;
     float dc = 1.0f;
 
+    uint p = fractal.power;
+
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        float zp = power(length(z), fractal.power - 1u);
+        float wp = rPow(length(w), float(p - 1u));
 
-        z = tAdd(tPower(z, fractal.power), c);
-        dz = float(fractal.power) * zp * dz + dc;
+        w = tPow(w, p) + c;
+        dw = wp * dw * float(p) + dc;
 
-        if (length(z) > fractal.escapeCriterion)
+        if (length(w) > fractal.escapeCriterion)
             break;
     }
 
-    float r = length(z);
-    return safeDiv(r == 0.0f ? r : r * log(r), 2.0f * dz);
+    float r = length(w);
+
+    return rDiv(r == 0.0f ? r : r * log(r), dw * 2.0f);
 }
 #endif
 
@@ -516,90 +629,121 @@ float sdfFractal(Fractal fractal, vec3 position) {
 #endif
 }
 
-vec3 computeNormalJulia(Fractal fractal, vec4 z, vec4 c) {
-    DualQ dzx = DualQ(z, vec4(1.0f, 0.0f, 0.0f, 0.0f));
-    DualQ dzy = DualQ(z, vec4(0.0f, 1.0f, 0.0f, 0.0f));
-    DualQ dzz = DualQ(z, vec4(0.0f, 0.0f, 1.0f, 0.0f));
-    DualQ dzw = DualQ(z, vec4(0.0f, 0.0f, 0.0f, 1.0f));
+vec3 computeNormalJulia(Fractal fractal, vec4 w, vec4 c) {
+    DualQuaternion dwx = DualQuaternion(w, vec4(1.0f, 0.0f, 0.0f, 0.0f));
+    DualQuaternion dwy = DualQuaternion(w, vec4(0.0f, 1.0f, 0.0f, 0.0f));
+    DualQuaternion dwz = DualQuaternion(w, vec4(0.0f, 0.0f, 1.0f, 0.0f));
+    DualQuaternion dww = DualQuaternion(w, vec4(0.0f, 0.0f, 0.0f, 1.0f));
 
-    DualQ dcx = DualQ(c, vec4(0.0f, 0.0f, 0.0f, 0.0f));
-    DualQ dcy = DualQ(c, vec4(0.0f, 0.0f, 0.0f, 0.0f));
-    DualQ dcz = DualQ(c, vec4(0.0f, 0.0f, 0.0f, 0.0f));
-    DualQ dcw = DualQ(c, vec4(0.0f, 0.0f, 0.0f, 0.0f));
+    DualQuaternion dcx = DualQuaternion(c, vec4(0.0f, 0.0f, 0.0f, 0.0f));
+    DualQuaternion dcy = DualQuaternion(c, vec4(0.0f, 0.0f, 0.0f, 0.0f));
+    DualQuaternion dcz = DualQuaternion(c, vec4(0.0f, 0.0f, 0.0f, 0.0f));
+    DualQuaternion dcw = DualQuaternion(c, vec4(0.0f, 0.0f, 0.0f, 0.0f));
+
+    uint p = fractal.power;
 
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        dzx = dqAdd(dqPower(dzx, fractal.power), dcx);
-        dzy = dqAdd(dqPower(dzy, fractal.power), dcy);
-        dzz = dqAdd(dqPower(dzz, fractal.power), dcz);
-        dzw = dqAdd(dqPower(dzw, fractal.power), dcw);
+        dwx = qAdd(qPow(dwx, p), dcx);
+        dwy = qAdd(qPow(dwy, p), dcy);
+        dwz = qAdd(qPow(dwz, p), dcz);
+        dww = qAdd(qPow(dww, p), dcw);
 
-        if (length(dzx.r) > fractal.escapeCriterion)
+        if (length(dwx.r) > fractal.escapeCriterion)
             break;
     }
 
-    mat4 J = mat4(dzx.d, dzy.d, dzz.d, dzw.d);
-    return safeNormalize((dzx.r * J).xyz);
+    mat4 J = mat4(dwx.d, dwy.d, dwz.d, dww.d);
+
+    return rNormalize((dwx.r * J).xyz);
 }
 
-vec3 computeNormalMandelbrot(Fractal fractal, vec4 z, vec4 c) {
-    DualQ dzx = DualQ(z, vec4(0.0f, 0.0f, 0.0f, 0.0f));
-    DualQ dzy = DualQ(z, vec4(0.0f, 0.0f, 0.0f, 0.0f));
-    DualQ dzz = DualQ(z, vec4(0.0f, 0.0f, 0.0f, 0.0f));
-    DualQ dzw = DualQ(z, vec4(0.0f, 0.0f, 0.0f, 0.0f));
+vec3 computeNormalMandelbrot(Fractal fractal, vec4 w, vec4 c) {
+    DualQuaternion dwx = DualQuaternion(w, vec4(0.0f, 0.0f, 0.0f, 0.0f));
+    DualQuaternion dwy = DualQuaternion(w, vec4(0.0f, 0.0f, 0.0f, 0.0f));
+    DualQuaternion dwz = DualQuaternion(w, vec4(0.0f, 0.0f, 0.0f, 0.0f));
+    DualQuaternion dww = DualQuaternion(w, vec4(0.0f, 0.0f, 0.0f, 0.0f));
 
-    DualQ dcx = DualQ(c, vec4(1.0f, 0.0f, 0.0f, 0.0f));
-    DualQ dcy = DualQ(c, vec4(0.0f, 1.0f, 0.0f, 0.0f));
-    DualQ dcz = DualQ(c, vec4(0.0f, 0.0f, 1.0f, 0.0f));
-    DualQ dcw = DualQ(c, vec4(0.0f, 0.0f, 0.0f, 1.0f));
+    DualQuaternion dcx = DualQuaternion(c, vec4(1.0f, 0.0f, 0.0f, 0.0f));
+    DualQuaternion dcy = DualQuaternion(c, vec4(0.0f, 1.0f, 0.0f, 0.0f));
+    DualQuaternion dcz = DualQuaternion(c, vec4(0.0f, 0.0f, 1.0f, 0.0f));
+    DualQuaternion dcw = DualQuaternion(c, vec4(0.0f, 0.0f, 0.0f, 1.0f));
+
+    uint p = fractal.power;
 
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        dzx = dqAdd(dqPower(dzx, fractal.power), dcx);
-        dzy = dqAdd(dqPower(dzy, fractal.power), dcy);
-        dzz = dqAdd(dqPower(dzz, fractal.power), dcz);
-        dzw = dqAdd(dqPower(dzw, fractal.power), dcw);
+        dwx = qAdd(qPow(dwx, p), dcx);
+        dwy = qAdd(qPow(dwy, p), dcy);
+        dwz = qAdd(qPow(dwz, p), dcz);
+        dww = qAdd(qPow(dww, p), dcw);
 
-        if (length(dzx.r) > fractal.escapeCriterion)
+        if (length(dwx.r) > fractal.escapeCriterion)
             break;
     }
 
-    mat4 J = mat4(dzx.d, dzy.d, dzz.d, dzw.d);
-    return safeNormalize((dzx.r * J).xyz);
+    mat4 J = mat4(dwx.d, dwy.d, dwz.d, dww.d);
+
+    return rNormalize((dwx.r * J).xyz);
 }
 
-vec3 computeNormalMandelbulb(Fractal fractal, vec3 z, vec3 c) {
-    DualT dzx = DualT(z, vec3(0.0f, 0.0f, 0.0f));
-    DualT dzy = DualT(z, vec3(0.0f, 0.0f, 0.0f));
-    DualT dzz = DualT(z, vec3(0.0f, 0.0f, 0.0f));
+vec3 computeNormalMandelbulb(Fractal fractal, vec3 w, vec3 c) {
+    DualTrinion dwx = DualTrinion(w, vec3(0.0f, 0.0f, 0.0f));
+    DualTrinion dwy = DualTrinion(w, vec3(0.0f, 0.0f, 0.0f));
+    DualTrinion dwz = DualTrinion(w, vec3(0.0f, 0.0f, 0.0f));
 
-    DualT dcx = DualT(c, vec3(1.0f, 0.0f, 0.0f));
-    DualT dcy = DualT(c, vec3(0.0f, 1.0f, 0.0f));
-    DualT dcz = DualT(c, vec3(0.0f, 0.0f, 1.0f));
+    DualTrinion dcx = DualTrinion(c, vec3(1.0f, 0.0f, 0.0f));
+    DualTrinion dcy = DualTrinion(c, vec3(0.0f, 1.0f, 0.0f));
+    DualTrinion dcz = DualTrinion(c, vec3(0.0f, 0.0f, 1.0f));
+
+    uint p = fractal.power;
 
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        dzx = dtAdd(dtPower(dzx, fractal.power), dcx);
-        dzy = dtAdd(dtPower(dzy, fractal.power), dcy);
-        dzz = dtAdd(dtPower(dzz, fractal.power), dcz);
+        dwx = tAdd(tPow(dwx, p), dcx);
+        dwy = tAdd(tPow(dwy, p), dcy);
+        dwz = tAdd(tPow(dwz, p), dcz);
 
-        if (length(dzx.r) > fractal.escapeCriterion)
+        if (length(dwx.r) > fractal.escapeCriterion)
             break;
     }
 
-    mat3 J = mat3(dzx.d, dzy.d, dzz.d);
-    return safeNormalize(dzx.r * J);
+    mat3 J = mat3(dwx.d, dwy.d, dwz.d);
+
+    return rNormalize(dwx.r * J);
 }
 
 vec3 computeNormalFractal(Fractal fractal, vec3 position) {
     vec4 criticalPoint = vec4(0.0f);
 #if FRACTAL_TYPE == 0
-    return computeNormalJulia(fractal, vec4(position, 0.0f), fractal.constant).xyz;
+    return computeNormalJulia(fractal, vec4(position, 0.0f), fractal.constant);
 #elif FRACTAL_TYPE == 1
-    return computeNormalMandelbrot(fractal, criticalPoint, vec4(position, 0.0f)).xyz;
+    return computeNormalMandelbrot(fractal, criticalPoint, vec4(position, 0.0f));
 #else
     return computeNormalMandelbulb(fractal, criticalPoint.xyz, position);
 #endif
 }
 
 // ---------------- sphere tracing ---------------- //
+
+float sdfSphere(Sphere sphere, vec3 position) { return length(position - sphere.position) - sphere.radius; }
+
+Intersection intersectSphere(Sphere sphere, Line line) {
+    vec3 difference = line.position - sphere.position;
+    float a = dot(line.direction, line.direction);
+    float b = dot(difference, line.direction) * 2.0f;
+    float c = dot(difference, difference) - rPow(sphere.radius, 2.0f);
+    float d = rPow(b, 2u) - a * c * 4.0f;
+    float t = (-b - rSqrt(d)) / (a * 2.0f);
+    vec3 position = line.position + line.direction * t;
+    bool intersected = d >= 0.0f;
+    return Intersection(position, intersected);
+}
+
+Intersection intersectPlane(Plane plane, Line line) {
+    float a = dot(plane.normal, line.direction);
+    float t = dot(plane.normal, plane.position - line.position) / a;
+    vec3 position = line.position + line.direction * t;
+    bool intersected = a < 0.0f && t > 0.0f;
+    return Intersection(position, intersected);
+}
 
 Intersection intersectBoundingSphere(Sphere boundingSphere, Line line) {
     float sdfValue = sdfSphere(boundingSphere, line.position);
@@ -624,7 +768,7 @@ Intersection intersectFractal(Fractal fractal, Sphere boundingSphere, Line ray, 
     for (; maxNumIterations > 0u; --maxNumIterations) {
         float sdfValue = sdfFractal(fractal, ray.position);
 
-        ray.position += sdfValue * ray.direction;
+        ray.position += ray.direction * sdfValue;
         rayDistance += sdfValue;
 
         if (abs(sdfValue) <= convergenceTolerance + convergenceSpread * rayDistance)
@@ -644,10 +788,10 @@ SceneIntersection intersectScene(Scene scene, Line ray, float convergenceToleran
                                                         convergenceTolerance, convergenceSpread, maxNumIterations);
     if (fractalIntersection.intersected) {
         vec3 fractalNormal = computeNormalFractal(scene.fractalObject.fractal, fractalIntersection.position);
-        return SceneIntersection(fractalIntersection.position, fractalNormal, 2u);
+        return SceneIntersection(fractalIntersection.position, fractalNormal, 1);
     }
     Intersection groundIntersection = intersectPlane(scene.groundObject.plane, ray);
-    uint objectIndex = groundIntersection.intersected ? 1u : 0u;
+    int objectIndex = groundIntersection.intersected ? 0 : -1;
     return SceneIntersection(groundIntersection.position, scene.groundObject.plane.normal, objectIndex);
 }
 
@@ -680,7 +824,7 @@ float computeOcclusionExact(Scene scene, SceneIntersection sceneIntersection, ve
         float coneRadius = rayDistance * sin(coneAngularRadius);
         visibility = min(visibility, sdfValue / coneRadius);
 
-        ray.position += sdfValue * ray.direction;
+        ray.position += ray.direction * sdfValue;
         rayDistance += sdfValue;
 
         if (sdfSphere(scene.boundingSphere, ray.position) > 0.0f)
@@ -717,7 +861,7 @@ float computeOcclusionApprox(Scene scene, Config config, SceneIntersection scene
 }
 
 // Reference: Daniel Wright, "Dynamic Occlusion with Signed Distance Fields", 2015
-// Reference: Inigo Quilez, https://iquilezles.org/articles/rmshadows
+// Reference: Inigo Quilez, https://iquilezles.org/articles/rmshadows, 2010
 float computeOcclusion(uint tracingType, Scene scene, Config config, SceneIntersection sceneIntersection,
                        vec3 coneDirection, float distanceOffset, float coneAngularRadius, float convergenceTolerance,
                        inout uint maxNumIterations) {
@@ -732,10 +876,10 @@ float computeOcclusion(uint tracingType, Scene scene, Config config, SceneInters
 }
 
 // Reference: Daniel Wright, "Dynamic Occlusion with Signed Distance Fields", 2015
-// Reference: Inigo Quilez, https://iquilezles.org/articles/rmshadows
+// Reference: Inigo Quilez, https://iquilezles.org/articles/rmshadows, 2010
 float computeShadow(Scene scene, Config config, SceneIntersection sceneIntersection, float convergenceTolerance,
                     inout uint maxNumIterations) {
-    vec3 lightDirection = normalize(-scene.directionalLight.direction);
+    vec3 lightDirection = rNormalize(-scene.directionalLight.direction);
     float distanceOffset = convergenceTolerance * config.sphereTracer.secondaryRayOffset;
     Line ray = spawnRay(sceneIntersection, lightDirection, distanceOffset);
     Intersection intersection = intersectPlane(scene.groundObject.plane, ray);
@@ -784,7 +928,7 @@ uint reverseBits(uint x) {
 
 float convertToUnitInterval(uint bits) { return float(bits >> 8u) / 16777216.0f; }
 
-// Reference: Brent Burley, "Practical Hash-based Owen Scrambling", 2020
+// Reference: Brent Burley, "Practical Hash-Based Owen Scrambling", 2020
 uint permuteLaineKarras(uint x, uint seed) {
     x += seed;
     x ^= x * 0x6c50b47cu;
@@ -794,13 +938,13 @@ uint permuteLaineKarras(uint x, uint seed) {
     return x;
 }
 
-// Reference: Brent Burley, "Practical Hash-based Owen Scrambling", 2020
+// Reference: Brent Burley, "Practical Hash-Based Owen Scrambling", 2020
 uint scrambleOwen(uint x, uint seed) { return reverseBits(permuteLaineKarras(reverseBits(x), seed)); }
 
-// Reference: Brent Burley, "Practical Hash-based Owen Scrambling", 2020
+// Reference: Brent Burley, "Practical Hash-Based Owen Scrambling", 2020
 uint getSobolPoint1D(uint index) { return reverseBits(index); }
 
-// Reference: Brent Burley, "Practical Hash-based Owen Scrambling", 2020
+// Reference: Brent Burley, "Practical Hash-Based Owen Scrambling", 2020
 uvec2 getSobolPoint2D(uint index) {
     uvec2 point = uvec2(getSobolPoint1D(index), 0u);
     for (uint directionNumber = 0x80000000u; index != 0u; index >>= 1u, directionNumber ^= directionNumber >> 1u) {
@@ -815,7 +959,7 @@ SobolSampler seedSobolSampler(vec2 fragCoord, uint frame) {
     return SobolSampler(seed, frame, 0u);
 }
 
-// Reference: Brent Burley, "Practical Hash-based Owen Scrambling", 2020
+// Reference: Brent Burley, "Practical Hash-Based Owen Scrambling", 2020
 float sample1D(inout SobolSampler sampler) {
     uint seed = hash(sampler.seed + sampler.dimension);
     uint seedX = hash(seed + 1u);
@@ -827,7 +971,7 @@ float sample1D(inout SobolSampler sampler) {
     return random1D;
 }
 
-// Reference: Brent Burley, "Practical Hash-based Owen Scrambling", 2020
+// Reference: Brent Burley, "Practical Hash-Based Owen Scrambling", 2020
 vec2 sample2D(inout SobolSampler sampler) {
     uint seed = hash(sampler.seed + sampler.dimension);
     uint seedX = hash(seed + 1u);
@@ -907,48 +1051,48 @@ vec2 sample2D(inout HammersleySampler sampler) {
 
 // Reference: G. E. P. Box and Mervin E. Muller, "A Note on the Generation of Random Normal Deviates", 1958
 vec2 samplePointStandardNormal(vec2 random2D) {
-    float radius = safeSqrt(-2.0f * log(1.0f - random2D.x));
-    float angle = 2.0f * pi * random2D.y;
-    vec2 point = radius * vec2(cos(angle), sin(angle));
+    float radius = rSqrt(log(1.0f - random2D.x) * -2.0f);
+    float angle = random2D.y * pi * 2.0f;
+    vec2 point = vec2(cos(angle), sin(angle)) * radius;
     return point;
 }
 
 // Reference: Matt Pharr et al., "Physically Based Rendering: From Theory to Implementation", 2018
 vec2 samplePointUniformDisk(vec2 random2D) {
-    float x = 2.0f * random2D.x - 1.0f;
-    float y = 2.0f * random2D.y - 1.0f;
+    float x = random2D.x * 2.0f - 1.0f;
+    float y = random2D.y * 2.0f - 1.0f;
     bool steep = abs(x) < abs(y);
     float radius = steep ? y : x;
-    float ratio = steep ? safeDiv(x, y) : safeDiv(y, x);
-    float angle = 0.25f * pi * ratio;
-    angle = steep ? 0.5f * pi - angle : angle;
-    vec2 point = radius * vec2(cos(angle), sin(angle));
+    float ratio = steep ? rDiv(x, y) : rDiv(y, x);
+    float angle = ratio * pi / 4.0f;
+    angle = steep ? pi / 2.0f - angle : angle;
+    vec2 point = vec2(cos(angle), sin(angle)) * radius;
     return point;
 }
 
 // Reference: Matt Pharr et al., "Physically Based Rendering: From Theory to Implementation", 2018
 vec3 sampleDirectionCosineHemisphere(vec2 random2D) {
     vec2 point = samplePointUniformDisk(random2D);
-    float z = safeSqrt(1.0f - dot(point, point));
+    float z = rSqrt(1.0f - dot(point, point));
     return vec3(point, z);
 }
 
 // Reference: Eric Heitz, "Sampling the GGX Distribution of Visible Normals", 2018
 vec3 sampleMicrofacetNormalGGX(vec3 outgoingDirection, float alpha, vec2 random2D) {
-    vec3 hemisphereDirection = normalize(vec3(alpha * outgoingDirection.xy, outgoingDirection.z));
+    vec3 hemisphereDirection = rNormalize(vec3(outgoingDirection.xy * alpha, outgoingDirection.z));
     float sinTheta = length(hemisphereDirection.xy);
     vec3 tangent =
         sinTheta > 0.0f ? vec3(-hemisphereDirection.y, hemisphereDirection.x, 0.0f) / sinTheta : vec3(1.0f, 0.0f, 0.0f);
     vec3 bitangent = cross(hemisphereDirection, tangent);
     mat3 hemisphereBasis = mat3(tangent, bitangent, hemisphereDirection);
     vec2 point = samplePointUniformDisk(random2D);
-    float halfChord = safeSqrt(1.0f - power(point.x, 2u));
-    float scale = 0.5f * (1.0f + hemisphereDirection.z);
+    float halfChord = rSqrt(1.0f - rPow(point.x, 2u));
+    float scale = (1.0f + hemisphereDirection.z) / 2.0f;
     float x = point.x;
     float y = mix(halfChord, point.y, scale);
-    float z = safeSqrt(1.0f - power(x, 2u) - power(y, 2u));
+    float z = rSqrt(1.0f - rPow(x, 2u) - rPow(y, 2u));
     vec3 hemisphereNormal = convertToWorld(hemisphereBasis, vec3(x, y, z));
-    vec3 microfacetNormal = normalize(vec3(alpha * hemisphereNormal.xy, max(hemisphereNormal.z, 0.0f)));
+    vec3 microfacetNormal = rNormalize(vec3(hemisphereNormal.xy * alpha, max(hemisphereNormal.z, 0.0f)));
     return microfacetNormal;
 }
 
@@ -973,7 +1117,7 @@ DirectionSample sampleDirectionDiffuse(Material material, vec3 outgoingDirection
     vec3 incidentDirection = sampleDirectionCosineHemisphere(random2D);
     float pdfValue = pdfDirectionDiffuse(incidentDirection, outgoingDirection);
     vec3 brdfValue = brdfDiffuse(material, incidentDirection, outgoingDirection);
-    vec3 weight = safeDiv(brdfValue * incidentDirection.z, pdfValue);
+    vec3 weight = rDiv(brdfValue * incidentDirection.z, pdfValue);
     return DirectionSample(incidentDirection, weight);
 }
 
@@ -983,13 +1127,13 @@ DirectionSample sampleDirectionDiffuse(Material material, vec3 outgoingDirection
 float ndfGGX(vec3 microfacetNormal, float alpha) {
     float cosTheta = microfacetNormal.z;
     float sinTheta = length(microfacetNormal.xy);
-    return 1.0f / (pi * power(power(sinTheta, 2u) / alpha + power(cosTheta, 2u) * alpha, 2u));
+    return 1.0f / (rPow(rPow(sinTheta, 2u) / alpha + rPow(cosTheta, 2u) * alpha, 2.0f) * pi);
 }
 
 // Reference: Eric Heitz, "Understanding the Masking-Shadowing Function in Microfacet-Based BRDFs", 2014
 float computeLambdaGGX(vec3 direction, float alpha) {
     float tanTheta = length(direction.xy) / direction.z;
-    return (-1.0f + sqrt(1.0f + power(tanTheta * alpha, 2u))) / 2.0f;
+    return (-1.0f + rSqrt(1.0f + rPow(tanTheta * alpha, 2u))) / 2.0f;
 }
 
 // Reference: Eric Heitz, "Understanding the Masking-Shadowing Function in Microfacet-Based BRDFs", 2014
@@ -1005,48 +1149,48 @@ float computeMaskingShadowingGGX(vec3 incidentDirection, vec3 outgoingDirection,
 vec3 brdfSpecular(Material material, vec3 incidentDirection, vec3 outgoingDirection) {
     if (incidentDirection.z <= 0.0f || outgoingDirection.z <= 0.0f)
         return vec3(0.0f);
-    float alpha = power(material.specularRoughness, 2u);
-    vec3 microfacetNormal = normalize(incidentDirection + outgoingDirection);
+    float alpha = rPow(material.specularRoughness, 2.0f);
+    vec3 microfacetNormal = rNormalize(incidentDirection + outgoingDirection);
     float D = ndfGGX(microfacetNormal, alpha);
     float G = computeMaskingShadowingGGX(incidentDirection, outgoingDirection, alpha);
-    vec3 brdfValue = vec3(D * G / (4.0f * incidentDirection.z * outgoingDirection.z));
+    vec3 brdfValue = vec3(D * G / (incidentDirection.z * outgoingDirection.z * 4.0f));
     return brdfValue;
 }
 
 float pdfDirectionSpecular(Material material, vec3 incidentDirection, vec3 outgoingDirection) {
     if (incidentDirection.z <= 0.0f || outgoingDirection.z <= 0.0f)
         return 0.0f;
-    float alpha = power(material.specularRoughness, 2u);
-    vec3 microfacetNormal = normalize(incidentDirection + outgoingDirection);
+    float alpha = rPow(material.specularRoughness, 2.0f);
+    vec3 microfacetNormal = rNormalize(incidentDirection + outgoingDirection);
     float D = ndfGGX(microfacetNormal, alpha);
     float G = computeMaskingGGX(outgoingDirection, alpha);
-    float pdfValue = D * G / (4.0f * outgoingDirection.z);
+    float pdfValue = D * G / (outgoingDirection.z * 4.0f);
     return pdfValue;
 }
 
 DirectionSample sampleDirectionSpecular(Material material, vec3 outgoingDirection, vec2 random2D) {
     if (outgoingDirection.z <= 0.0f)
         return DirectionSample(vec3(0.0f), vec3(0.0f));
-    float alpha = power(material.specularRoughness, 2u);
+    float alpha = rPow(material.specularRoughness, 2.0f);
     vec3 microfacetNormal = sampleMicrofacetNormalGGX(outgoingDirection, alpha, random2D);
     vec3 incidentDirection = reflect(-outgoingDirection, microfacetNormal);
     float pdfValue = pdfDirectionSpecular(material, incidentDirection, outgoingDirection);
     vec3 brdfValue = brdfSpecular(material, incidentDirection, outgoingDirection);
-    vec3 weight = safeDiv(brdfValue * incidentDirection.z, pdfValue);
+    vec3 weight = rDiv(brdfValue * incidentDirection.z, pdfValue);
     return DirectionSample(incidentDirection, weight);
 }
 
 // ---------------- rough plastic BRDF ---------------- //
 
 float computeFresnelReflectanceSchlick(float refractiveIndex, float cosTheta) {
-    float reflectance = power((1.0f - refractiveIndex) / (1.0f + refractiveIndex), 2u);
-    return mix(power(1.0f - cosTheta, 5u), 1.0f, reflectance);
+    float reflectance = rPow((1.0f - refractiveIndex) / (1.0f + refractiveIndex), 2u);
+    return mix(rPow(1.0f - cosTheta, 5u), 1.0f, reflectance);
 }
 
 vec3 brdfRoughPlastic(Material material, vec3 incidentDirection, vec3 outgoingDirection) {
     if (incidentDirection.z <= 0.0f || outgoingDirection.z <= 0.0f)
         return vec3(0.0f);
-    vec3 microfacetNormal = normalize(incidentDirection + outgoingDirection);
+    vec3 microfacetNormal = rNormalize(incidentDirection + outgoingDirection);
     float cosTheta = dot(outgoingDirection, microfacetNormal);
     float specularReflectance = computeFresnelReflectanceSchlick(material.refractiveIndex, cosTheta);
     vec3 brdfValueSpecular = brdfSpecular(material, incidentDirection, outgoingDirection);
@@ -1057,8 +1201,8 @@ vec3 brdfRoughPlastic(Material material, vec3 incidentDirection, vec3 outgoingDi
 
 float computeSpecularProbabilityRoughPlastic(Material material, vec3 outgoingDirection) {
     float specularReflectance = computeFresnelReflectanceSchlick(material.refractiveIndex, outgoingDirection.z);
-    float diffuseReflectance = (1.0f - specularReflectance) * dot(material.diffuseReflectance, vec3(1.0f / 3.0f));
-    float specularProbability = safeDiv(specularReflectance, specularReflectance + diffuseReflectance);
+    float diffuseReflectance = dot(material.diffuseReflectance, vec3(1.0f / 3.0f)) * (1.0f - specularReflectance);
+    float specularProbability = rDiv(specularReflectance, specularReflectance + diffuseReflectance);
     return specularProbability;
 }
 
@@ -1081,7 +1225,7 @@ DirectionSample sampleDirectionRoughPlastic(Material material, vec3 outgoingDire
                                  : sampleDirectionDiffuse(material, outgoingDirection, random2D).direction;
     float pdfValue = pdfDirectionRoughPlastic(material, incidentDirection, outgoingDirection);
     vec3 brdfValue = brdfRoughPlastic(material, incidentDirection, outgoingDirection);
-    vec3 weight = safeDiv(brdfValue * incidentDirection.z, pdfValue);
+    vec3 weight = rDiv(brdfValue * incidentDirection.z, pdfValue);
     return DirectionSample(incidentDirection, weight);
 }
 
@@ -1107,9 +1251,9 @@ DirectionSample sampleDirection(Material material, vec3 outgoingDirection, float
 
 Material getMaterial(Scene scene, SceneIntersection sceneIntersection) {
     switch (sceneIntersection.objectIndex) {
-    case 1u:
+    case 0:
         return scene.groundObject.material;
-    case 2u:
+    case 1:
         return scene.fractalObject.material;
     }
 }
@@ -1117,13 +1261,13 @@ Material getMaterial(Scene scene, SceneIntersection sceneIntersection) {
 vec3 computeDirectRadiance(Scene scene, Config config, SceneIntersection sceneIntersection, mat3 surfaceBasis,
                            vec3 outgoingDirection, float convergenceTolerance, inout uint maxNumIterations) {
     Material material = getMaterial(scene, sceneIntersection);
-    vec3 lightDirection = normalize(-scene.directionalLight.direction);
+    vec3 lightDirection = rNormalize(-scene.directionalLight.direction);
     vec3 incidentDirection = convertToLocal(surfaceBasis, lightDirection);
     vec3 brdfValue = brdf(material, incidentDirection, outgoingDirection);
     if (length(brdfValue) == 0.0f)
         return vec3(0.0f);
     float visibility = computeShadow(scene, config, sceneIntersection, convergenceTolerance, maxNumIterations);
-    vec3 radiance = visibility * scene.directionalLight.irradiance * brdfValue * incidentDirection.z;
+    vec3 radiance = scene.directionalLight.irradiance * brdfValue * incidentDirection.z * visibility;
     return radiance;
 }
 
@@ -1144,7 +1288,7 @@ vec3 pathTracingExact(Scene scene, Config config, Line ray, float pixelAngle, in
         SceneIntersection sceneIntersection =
             intersectScene(scene, ray, convergenceTolerance, convergenceSpread, numIterations);
 
-        if (sceneIntersection.objectIndex == 0u) {
+        if (sceneIntersection.objectIndex < 0) {
             radiance += throughput * scene.environmentLight.radiance;
             return radiance;
         }
@@ -1191,13 +1335,14 @@ vec3 pathTracingExact(Scene scene, Config config, Line ray, float pixelAngle, in
 
 // ---------------- approximate path tracing ---------------- //
 
-float computeAngularRadius(float solidAngle) { return safeACos(1.0f - solidAngle / (2.0f * pi)); }
+float computeAngularRadius(float solidAngle) { return rACos(1.0f - solidAngle / (pi * 2.0f)); }
 
 vec3 computeRadianceGround(Scene scene) {
-    vec3 lightDirection = normalize(-scene.directionalLight.direction);
+    vec3 lightDirection = rNormalize(-scene.directionalLight.direction);
     float cosTheta = max(dot(lightDirection, scene.groundObject.plane.normal), 0.0f);
     vec3 irradiance = scene.directionalLight.irradiance * cosTheta + scene.environmentLight.radiance * pi;
-    vec3 radiance = scene.groundObject.material.diffuseReflectance / pi * irradiance;
+    vec3 brdfValue = scene.groundObject.material.diffuseReflectance / pi;
+    vec3 radiance = irradiance * brdfValue;
     return radiance;
 }
 
@@ -1213,7 +1358,7 @@ vec3 computeAlbedoDiffuse(Material material, vec3 outgoingDirection, sampler2D r
         return material.diffuseReflectance;
     float specularReflectance = computeFresnelReflectanceSchlick(material.refractiveIndex, 1.0f);
     float integral = texture(reflectanceTable, vec2(outgoingDirection.z, material.specularRoughness)).z;
-    vec3 albedo = (1.0f - specularReflectance) * material.diffuseReflectance * integral;
+    vec3 albedo = material.diffuseReflectance * (1.0f - specularReflectance) * integral;
     return albedo;
 }
 
@@ -1250,25 +1395,25 @@ vec3 computeOcclusionDiffuse(Scene scene, Config config, SceneIntersection scene
         if (pdfValue <= 0.0f)
             continue;
 
-        vec3 microfacetNormal = normalize(incidentDirection + outgoingDirection);
+        vec3 microfacetNormal = rNormalize(incidentDirection + outgoingDirection);
         float cosTheta = dot(outgoingDirection, microfacetNormal);
         float specularReflectance =
             material.type == 0u ? 0.0f : computeFresnelReflectanceSchlick(material.refractiveIndex, cosTheta);
 
-        float horizonAngle = safeASin(incidentDirection.z);
+        float horizonAngle = rASin(incidentDirection.z);
         float coneSolidAngle =
             config.coneTracer.solidAngleScale / (float(config.coneTracer.numDiffuseCones) * pdfValue);
         float coneAngularRadius = min(computeAngularRadius(coneSolidAngle), horizonAngle);
 
         vec3 coneDirection = convertToWorld(surfaceBasis, incidentDirection);
         vec3 coneRadiance =
-            (1.0f - specularReflectance) * directionSample.weight * computeRadianceSurroundings(scene, coneDirection);
+            computeRadianceSurroundings(scene, coneDirection) * directionSample.weight * (1.0f - specularReflectance);
         float coneVisibility =
             computeOcclusion(config.coneTracer.occlusionTracingType, scene, config, sceneIntersection, coneDirection,
                              distanceOffset, coneAngularRadius, convergenceTolerance, maxNumIterations);
 
         radiance += coneRadiance;
-        unoccludedRadiance += coneVisibility * coneRadiance;
+        unoccludedRadiance += coneRadiance * coneVisibility;
     }
 
     vec3 visibility = mix(vec3(1.0f), unoccludedRadiance / radiance, greaterThan(radiance, vec3(0.0f)));
@@ -1300,24 +1445,24 @@ vec3 computeOcclusionSpecular(Scene scene, Config config, SceneIntersection scen
         if (pdfValue <= 0.0f)
             continue;
 
-        vec3 microfacetNormal = normalize(incidentDirection + outgoingDirection);
+        vec3 microfacetNormal = rNormalize(incidentDirection + outgoingDirection);
         float cosTheta = dot(outgoingDirection, microfacetNormal);
         float specularReflectance = computeFresnelReflectanceSchlick(material.refractiveIndex, cosTheta);
 
-        float horizonAngle = safeASin(incidentDirection.z);
+        float horizonAngle = rASin(incidentDirection.z);
         float coneSolidAngle =
             config.coneTracer.solidAngleScale / (float(config.coneTracer.numSpecularCones) * pdfValue);
         float coneAngularRadius = min(computeAngularRadius(coneSolidAngle), horizonAngle);
 
         vec3 coneDirection = convertToWorld(surfaceBasis, incidentDirection);
         vec3 coneRadiance =
-            specularReflectance * directionSample.weight * computeRadianceSurroundings(scene, coneDirection);
+            computeRadianceSurroundings(scene, coneDirection) * directionSample.weight * specularReflectance;
         float coneVisibility =
             computeOcclusion(config.coneTracer.occlusionTracingType, scene, config, sceneIntersection, coneDirection,
                              distanceOffset, coneAngularRadius, convergenceTolerance, maxNumIterations);
 
         radiance += coneRadiance;
-        unoccludedRadiance += coneVisibility * coneRadiance;
+        unoccludedRadiance += coneRadiance * coneVisibility;
     }
 
     vec3 visibility = mix(vec3(1.0f), unoccludedRadiance / radiance, greaterThan(radiance, vec3(0.0f)));
@@ -1334,7 +1479,7 @@ vec3 pathTracingApprox(Scene scene, Config config, Line ray, sampler2D reflectan
     SceneIntersection sceneIntersection =
         intersectScene(scene, ray, convergenceTolerance, convergenceSpread, numIterations);
 
-    if (sceneIntersection.objectIndex == 0u)
+    if (sceneIntersection.objectIndex < 0)
         return scene.environmentLight.radiance;
 
     float rayDistance = length(sceneIntersection.position - ray.position);
@@ -1350,7 +1495,7 @@ vec3 pathTracingApprox(Scene scene, Config config, Line ray, sampler2D reflectan
     float cosTheta = dot(sceneIntersection.normal, scene.groundObject.plane.normal);
     vec3 environmentRadiance = scene.environmentLight.radiance;
     vec3 groundRadiance = computeRadianceGround(scene);
-    vec3 diffuseRadiance = mix(groundRadiance, environmentRadiance, cosTheta * 0.5f + 0.5f);
+    vec3 diffuseRadiance = mix(groundRadiance, environmentRadiance, (1.0f + cosTheta) / 2.0f);
     vec3 diffuseAlbedo = computeAlbedoDiffuse(material, outgoingDirection, reflectanceTable);
     vec3 diffuseVisibility = computeOcclusionDiffuse(scene, config, sceneIntersection, surfaceBasis, outgoingDirection,
                                                      convergenceTolerance, numIterations);
@@ -1374,7 +1519,7 @@ Line getRay(Camera camera, vec2 fragCoord) {
     mat4 pixelToWorld = cameraToWorld * pixelToCamera;
     vec4 rayPosition = cameraToWorld * vec4(0.0f, 0.0f, 0.0f, 1.0f);
     vec4 rayDirection = pixelToWorld * vec4(fragCoord, 1.0f, 0.0f);
-    return Line(rayPosition.xyz, normalize(rayDirection.xyz));
+    return Line(rayPosition.xyz, rNormalize(rayDirection.xyz));
 }
 
 float getPixelAngle(Camera camera, vec2 fragCoord) {
@@ -1383,15 +1528,15 @@ float getPixelAngle(Camera camera, vec2 fragCoord) {
     float pixelArea = abs(determinant(pixelToCamera));
     float pixelDistance = length(pixelPosition.xyz);
     float cosTheta = pixelPosition.z / pixelDistance;
-    float solidAngle = pixelArea * cosTheta / power(pixelDistance, 2u);
-    return sqrt(solidAngle);
+    float solidAngle = pixelArea * cosTheta / rPow(pixelDistance, 2.0f);
+    return rSqrt(solidAngle);
 }
 
 // ---------------- color ---------------- //
 
 // Reference: IEC 61966-2-1
 vec3 encodeSRGB(vec3 color) {
-    return mix(12.92f * color, 1.055f * pow(color, vec3(1.0f / 2.4f)) - 0.055f,
+    return mix(color * 12.92f, pow(color, vec3(1.0f / 2.4f)) * 1.055f - 0.055f,
                greaterThanEqual(color, vec3(0.0031308f)));
 }
 

@@ -56,76 +56,114 @@ out vec4 oFragColor;
 
 // ================ functions ================ //
 
-// ---------------- utilities ---------------- //
+// ---------------- real ---------------- //
 
-float safeDiv(float y, float x) { return y == 0.0f ? y : y / x; }
+const float pi = radians(180.0f);
+const float epsilon = exp2(-63.0f);
 
-vec2 linearMap(vec2 inVal, vec2 inMin, vec2 inMax, vec2 outMin, vec2 outMax) {
-    return (inVal - inMin) / (inMax - inMin) * (outMax - outMin) + outMin;
+// 0⁰ = 1
+// NOTE: Use the uint version only if r can be negative.
+float rPow(float r, float n) { return n == 0.0f ? 1.0f : pow(r, n); }
+float rPow(float r, uint n) {
+    float p = 1.0f;
+    for (uint i = 0u; i < n; ++i) {
+        p *= r;
+    }
+    return p;
 }
+
+// 0 / 0 = 0
+// NOTE: Use / unless 0 / 0 is possible.
+float rDiv(float r1, float r2) { return r1 == 0.0f ? r1 : r1 / r2; }
+vec2 rDiv(vec2 r1, float r2) { return mix(r1 / r2, r1, equal(r1, vec2(0.0f))); }
+vec3 rDiv(vec3 r1, float r2) { return mix(r1 / r2, r1, equal(r1, vec3(0.0f))); }
+vec4 rDiv(vec4 r1, float r2) { return mix(r1 / r2, r1, equal(r1, vec4(0.0f))); }
+
+float rSqrt(float r) { return sqrt(max(r, 0.0f)); }
+
+// atan(0, 0) = 0
+float rACos(float r) { return acos(clamp(r, -1.0f, 1.0f)); }
+float rASin(float r) { return asin(clamp(r, -1.0f, 1.0f)); }
+float rATan(float r1, float r2) { return r2 == 0.0f && r1 == 0.0f ? 0.0f : atan(r1, r2); }
+
+// 0 / 0 = 0
+vec2 rNormalize(vec2 r) { return rDiv(r, length(r)); }
+vec3 rNormalize(vec3 r) { return rDiv(r, length(r)); }
+vec4 rNormalize(vec4 r) { return rDiv(r, length(r)); }
 
 // ---------------- complex ---------------- //
 
-vec2 cAdd(vec2 c1, vec2 c2) { return c1 + c2; }
+vec2 cMul(vec2 c1, vec2 c2) { return vec2(c1.x * c2.x - c1.y * c2.y, c1.x * c2.y + c1.y * c2.x); }
 
-vec2 cSub(vec2 c1, vec2 c2) { return c1 - c2; }
-
-vec2 cMul(vec2 c1, vec2 c2) { return vec2(c1.x * c2.x - c1.y * c2.y, c1.y * c2.x + c1.x * c2.y); }
-
-vec2 cPower(vec2 c, uint n) {
-    vec2 cp = vec2(1.0f, 0.0f);
+vec2 cPow(vec2 c, uint n) {
+    vec2 p = vec2(1.0f, 0.0f);
     for (uint i = 0u; i < n; ++i) {
-        cp = cMul(cp, c);
+        p = cMul(p, c);
     }
-    return cp;
+    return p;
+}
+
+vec2 cConj(vec2 c) { return vec2(c.x, -c.y); }
+vec2 cInv(vec2 c) { return rDiv(cConj(c), dot(c, c)); }
+
+vec2 cDiv(vec2 c1, vec2 c2) { return cMul(c1, cInv(c2)); }
+
+vec2 cSqrt(vec2 c) {
+    float a = rSqrt((length(c) + abs(c.x)) / 2.0f);
+    float b = rDiv(c.y, a * 2.0f);
+    return c.x >= 0.0f ? vec2(a, b) : c.y >= 0.0f ? vec2(b, a) : vec2(-b, -a);
 }
 
 // ---------------- fractals ---------------- //
 
-// Reference: Yumei Dang et al., "Hypercomplex Iterations, Distance Estimation and Higher Dimensional Fractals", 2002
-float sdfJulia(Fractal fractal, vec2 z, vec2 c) {
-    vec2 dz = vec2(1.0f, 0.0f);
+// Reference: Yumei Dang et al., "Hypercomplex Iterations: Distance Estimation and Higher Dimensional Fractals", 2002
+float sdfJulia(Fractal fractal, vec2 w, vec2 c) {
+    vec2 dw = vec2(1.0f, 0.0f);
     vec2 dc = vec2(0.0f, 0.0f);
 
+    uint p = fractal.power;
+
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        vec2 zp = cPower(z, fractal.power - 1u);
+        vec2 wp = cPow(w, p - 1u);
 
-        z = cAdd(cMul(zp, z), c);
-        dz = cAdd(float(fractal.power) * cMul(zp, dz), dc);
+        w = cMul(wp, w) + c;
+        dw = cMul(wp, dw) * float(p) + dc;
 
-        if (length(z) > fractal.escapeCriterion)
+        if (length(w) > fractal.escapeCriterion)
             break;
     }
 
-    float r = length(z);
+    float r = length(w);
 
     if (r <= fractal.escapeCriterion)
         return 0.0f;
 
-    return (r * log(r)) / (2.0f * length(dz));
+    return rDiv(r == 0.0f ? r : r * log(r), length(dw) * 2.0f);
 }
 
-// Reference: Yumei Dang et al., "Hypercomplex Iterations, Distance Estimation and Higher Dimensional Fractals", 2002
-float sdfMandelbrot(Fractal fractal, vec2 z, vec2 c) {
-    vec2 dz = vec2(0.0f, 0.0f);
+// Reference: Yumei Dang et al., "Hypercomplex Iterations: Distance Estimation and Higher Dimensional Fractals", 2002
+float sdfMandelbrot(Fractal fractal, vec2 w, vec2 c) {
+    vec2 dw = vec2(0.0f, 0.0f);
     vec2 dc = vec2(1.0f, 0.0f);
 
+    uint p = fractal.power;
+
     for (uint i = 0u; i < fractal.maxNumIterations; ++i) {
-        vec2 zp = cPower(z, fractal.power - 1u);
+        vec2 wp = cPow(w, p - 1u);
 
-        z = cAdd(cMul(zp, z), c);
-        dz = cAdd(float(fractal.power) * cMul(zp, dz), dc);
+        w = cMul(wp, w) + c;
+        dw = cMul(wp, dw) * float(p) + dc;
 
-        if (length(z) > fractal.escapeCriterion)
+        if (length(w) > fractal.escapeCriterion)
             break;
     }
 
-    float r = length(z);
+    float r = length(w);
 
     if (r <= fractal.escapeCriterion)
         return 0.0f;
 
-    return (r * log(r)) / (2.0f * length(dz));
+    return rDiv(r == 0.0f ? r : r * log(r), length(dw) * 2.0f);
 }
 
 float sdfFractal(Fractal fractal, vec2 position) {
@@ -147,7 +185,7 @@ vec3 getColor(Palette palette, float position) {
     }
     float prevPosition = palette.positions[index - 1u];
     float nextPosition = palette.positions[index];
-    float ratio = safeDiv(position - prevPosition, nextPosition - prevPosition);
+    float ratio = rDiv(position - prevPosition, nextPosition - prevPosition);
     vec3 prevColor = palette.colors[index - 1u];
     vec3 nextColor = palette.colors[index];
     return mix(prevColor, nextColor, clamp(ratio, 0.0f, 1.0f));
@@ -157,12 +195,16 @@ vec3 getColor(Palette palette, float position) {
 
 vec3 renderScene(Scene scene, Camera camera, vec2 position) {
     float sdfValue = sdfFractal(scene.fractal, position);
-    float pixelSize = 2.0f * camera.extent.y / camera.resolution.y;
+    float pixelSize = camera.extent.y / camera.resolution.y * 2.0f;
     float weight = sdfValue > 0.0f ? log(sdfValue / pixelSize) / log(camera.extent.y / pixelSize) : 0.0f;
     return getColor(scene.palette, weight);
 }
 
 // ---------------- ray ---------------- //
+
+vec2 linearMap(vec2 inVal, vec2 inMin, vec2 inMax, vec2 outMin, vec2 outMax) {
+    return (inVal - inMin) / (inMax - inMin) * (outMax - outMin) + outMin;
+}
 
 vec2 getPosition(Camera camera, vec2 fragCoord) {
     fragCoord = linearMap(fragCoord, vec2(0.0f), camera.resolution, vec2(-1.0f), vec2(1.0f));
