@@ -547,8 +547,8 @@ async function createPanel(viewer) {
 
 // ---------------- target ---------------- //
 
-// NOTE: The attachments are in the order of the outputs of the shader: the sum of the frames, in
-// a texture of floats, and the picture for the display.
+// NOTE: The attachments are in the order of the outputs of the shader: the picture for the display,
+// and the sum of the frames, in a texture of floats.
 class Target {
     constructor(gl, width, height) {
         this.gl = gl;
@@ -564,8 +564,8 @@ class Target {
         gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, width, height);
         this.framebuffer = gl.createFramebuffer();
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffer);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.texture, 0);
-        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.RENDERBUFFER, this.picture);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, this.picture);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, this.texture, 0);
         gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
     }
 
@@ -581,9 +581,7 @@ class Target {
         const [width, height] = this.size;
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.framebuffer);
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-        gl.readBuffer(gl.COLOR_ATTACHMENT1);
         gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-        gl.readBuffer(gl.COLOR_ATTACHMENT0);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
 
