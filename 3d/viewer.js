@@ -35,7 +35,7 @@ const GROUND_OBJECT = {
 
 const FRACTAL_OBJECTS = {
     julia: {
-        fractal: { power: 2, maxNumIterations: 16, escapeCriterion: 3 },
+        fractal: { power: 2, lattice: [1, 0], maxNumIterations: 16, escapeCriterion: 3 },
         material: {
             type: MATERIAL_TYPES.indexOf("roughPlastic"),
             diffuseReflectance: [0.5, 0.5, 0.5],
@@ -44,7 +44,7 @@ const FRACTAL_OBJECTS = {
         },
     },
     mandelbrot: {
-        fractal: { power: 2, maxNumIterations: 16, escapeCriterion: 3 },
+        fractal: { power: 2, lattice: [1, 0], maxNumIterations: 16, escapeCriterion: 3 },
         material: {
             type: MATERIAL_TYPES.indexOf("roughPlastic"),
             diffuseReflectance: [0.6, 0.6, 0.6],
@@ -53,7 +53,16 @@ const FRACTAL_OBJECTS = {
         },
     },
     mandelbulb: {
-        fractal: { power: 8, maxNumIterations: 8, escapeCriterion: 3 },
+        fractal: { power: 8, lattice: [1, 0], maxNumIterations: 16, escapeCriterion: 3 },
+        material: {
+            type: MATERIAL_TYPES.indexOf("diffuse"),
+            diffuseReflectance: [0.7, 0.7, 0.7],
+            specularRoughness: 0.5,
+            refractiveIndex: 1.5,
+        },
+    },
+    weierbulb: {
+        fractal: { power: 1, lattice: [8, 0], maxNumIterations: 16, escapeCriterion: 3 },
         material: {
             type: MATERIAL_TYPES.indexOf("diffuse"),
             diffuseReflectance: [0.7, 0.7, 0.7],
@@ -121,6 +130,13 @@ const CAMERAS = {
         fieldOfView: Math.PI / 4,
     },
     mandelbulb: {
+        center: [0, 0, 0],
+        distance: 4,
+        elevation: Math.PI / 8,
+        azimuth: 0,
+        fieldOfView: Math.PI / 4,
+    },
+    weierbulb: {
         center: [0, 0, 0],
         distance: 4,
         elevation: Math.PI / 8,
@@ -398,9 +414,16 @@ async function createPanel(viewer) {
     const fractalFolder = addFolder(fractalObjectFolder, "fractal");
     const fractals = Object.values(FRACTAL_OBJECTS).map((object) => object.fractal);
     const powers = fractals.map((fractal) => fractal.power);
+    const lattices = fractals.flatMap((fractal) => fractal.lattice);
     const maxNumIterations = fractals.map((fractal) => fractal.maxNumIterations);
     const escapeCriteria = fractals.map((fractal) => fractal.escapeCriterion);
-    bind(fractalFolder, fractalObject.fractal, "power", getIntegerOptions(powers, LIMITS.power));
+    if (viewer.fractalType === "weierbulb") {
+        const latticeOptions = getIntegerOptions(lattices);
+        const latticeAccessors = getVectorAccessors(fractalObject.fractal, "lattice");
+        derive(fractalFolder, "lattice", ...latticeAccessors, { ...latticeOptions, min: -latticeOptions.max });
+    } else {
+        bind(fractalFolder, fractalObject.fractal, "power", getIntegerOptions(powers, LIMITS.power));
+    }
     if (ANIMATION.fractalTypes.includes(viewer.fractalType)) {
         const constantAccessors = getVectorAccessors(fractalObject.fractal, "constant");
         updatedBindings.push(derive(fractalFolder, "constant", ...constantAccessors, LIMITS.constant));

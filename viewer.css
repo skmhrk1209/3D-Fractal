@@ -42,7 +42,7 @@
     cursor: grabbing;
 }
 
-.controls {
+.viewer > .controls {
     position: absolute;
     top: var(--gap-inner);
     left: var(--gap-inner);
@@ -50,7 +50,7 @@
     gap: var(--gap-inner);
 }
 
-.panel {
+.viewer > .panel {
     position: absolute;
     top: var(--gap-inner);
     right: var(--gap-inner);
@@ -80,7 +80,7 @@
 
 /* NOTE: These are internal names of Tweakpane 4.0.5, whose public variables cannot tell the title from a folder,
    nor the line of a slider from the text of an input. */
-.panel .tp-rotv_b {
+.viewer > .panel .tp-rotv_b {
     --cnt-bg: var(--accent);
     --cnt-bg-h: var(--accent);
     --cnt-bg-f: var(--accent);
@@ -89,13 +89,13 @@
     font-weight: bold;
 }
 
-.panel .tp-sldv {
+.viewer > .panel .tp-sldv {
     --in-fg: var(--accent);
 }
 
 /* ---------------- buttons ---------------- */
 
-.buttons button {
+.viewer > .buttons button {
     height: var(--height-control);
     padding: 0 var(--gap-inner);
     border: var(--line-thin) solid var(--accent);
@@ -109,11 +109,11 @@
     cursor: pointer;
 }
 
-.buttons button:hover {
+.viewer > .buttons button:hover {
     background: var(--highlight);
 }
 
-.buttons button[aria-pressed="true"] {
+.viewer > .buttons button[aria-pressed="true"] {
     background: var(--accent);
     color: var(--background);
 }
