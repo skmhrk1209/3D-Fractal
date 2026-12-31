@@ -183,8 +183,8 @@ uniform sampler2D uReflectance;
 
 // ---------------- varying ---------------- //
 
-layout(location = 0) out vec4 oAccColor;
-layout(location = 1) out vec4 oFragColor;
+layout(location = 0) out vec4 oFragColor;
+layout(location = 1) out vec4 oAccColor;
 
 // ================ functions ================ //
 
